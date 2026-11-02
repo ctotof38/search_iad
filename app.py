@@ -1,4 +1,6 @@
 import os
+import json
+from datetime import datetime
 from flask import Flask, render_template_string, request
 import requests
 from data.buyer import Buyer
@@ -8,12 +10,42 @@ load_dotenv()
 app = Flask(__name__)
 
 base_url = os.getenv("BASE_URL")
+debug_mode = os.getenv("DEBUG_MODE", "false").lower() == "true"
+
+def save_to_debug_file(endpoint_name, data):
+    """Enregistre ou ajoute le résultat JSON dans un fichier unique sous /tmp si le debug est actif."""
+    if not debug_mode:
+        return
+    
+    debug_file = "/tmp/api_debug_responses.json"
+    all_data = {}
+    
+    if os.path.exists(debug_file):
+        try:
+            with open(debug_file, "r", encoding="utf-8") as f:
+                all_data = json.load(f)
+        except Exception:
+            all_data = {}
+            
+    timestamp = datetime.now().isoformat()
+    if endpoint_name not in all_data:
+        all_data[endpoint_name] = []
+        
+    all_data[endpoint_name].append({
+        "timestamp": timestamp,
+        "response_data": data
+    })
+    
+    with open(debug_file, "w", encoding="utf-8") as f:
+        json.dump(all_data, f, ensure_ascii=False, indent=4)
 
 def get_buyers(base_url, headers):
     projects_url = f"{base_url}/api/buyer_project/projects?archived=0&project_status=1&project_status=5"
     response = requests.get(projects_url, headers=headers)
     response.raise_for_status()
-    return response.json()
+    projects = response.json()
+    save_to_debug_file("projects_list", projects)
+    return projects
 
 def add_contact(base_url, headers, id, buyer: Buyer):
     phone_number = None
@@ -26,6 +58,7 @@ def add_contact(base_url, headers, id, buyer: Buyer):
                 contact_data = contact_resp.json()
                 phone_number = contact_data.get("phoneNumber")
                 email = contact_data.get("email")
+                save_to_debug_file("contact_detail", contact_data)
         except requests.exceptions.RequestException:
             pass
     buyer.add_contact(phone_number, email)
@@ -37,6 +70,7 @@ def add_details(base_url, headers, id, buyer: Buyer):
         if detail_resp.status_code == 200:
             detail_data = detail_resp.json()
             buyer.add_details(detail_data)
+            save_to_debug_file("project_details", detail_data)
     except requests.exceptions.RequestException:
         pass
 
@@ -54,7 +88,6 @@ HTML_TEMPLATE = """
         button { background-color: #3498db; color: white; padding: 10px 20px; border: none; border-radius: 4px; cursor: pointer; margin-top: 10px; font-size: 15px; }
         button:hover { background-color: #2980b9; }
         
-        /* Styles pour le loader / animation */
         #loading { display: none; text-align: center; margin-top: 20px; }
         .spinner {
             border: 6px solid #f3f3f3;
@@ -75,22 +108,26 @@ HTML_TEMPLATE = """
         th { background-color: #3498db; color: white; }
         tr:nth-child(even) { background-color: #f9f9f9; }
         .error { color: #c0392b; background-color: #fadbd8; border: 1px solid #f5b7b1; padding: 12px; border-radius: 4px; margin-bottom: 20px; }
+        .debug-info { background: #e8f8f5; border: 1px solid #a3e4d7; padding: 10px; border-radius: 4px; margin-bottom: 20px; font-size: 13px; color: #117a65; }
     </style>
 </head>
 <body>
     <h1>Interface de consultation - Acquéreurs</h1>
     
-    <!-- Ajout de l'événement onsubmit pour afficher le loader -->
+    {% if debug_active %}
+        <div class="debug-info"><strong>Mode Debug Actif :</strong> Les réponses JSON des requêtes sont enregistrées dans <code>/tmp/api_debug_responses.json</code></div>
+    {% endif %}
+    
     <form method="POST" onsubmit="showLoading()">
-        <label for="token"><strong>Token Playiad</strong></label><br><br>
-        <textarea name="token" id="token" required placeholder="Collez votre token ici..." onfocus="this.value=''()">{{ token|default('') }}</textarea><br>
+        <label for="token"><strong>Token Applicatif</strong></label><br><br>
+        <!-- Correction ici : onfocus="this.value=''" sans les parenthèses superflues -->
+        <textarea name="token" id="token" required placeholder="Collez votre token ici..." onfocus="this.value=''">{{ token|default('') }}</textarea><br>
         <button type="submit" id="submit-btn">Lancer les requêtes et afficher le tableau</button>
     </form>
 
-    <!-- Bloc d'animation de chargement -->
     <div id="loading">
         <div class="spinner"></div>
-        <p><strong>Requêtes en cours auprès de l'API, veuillez patienter...</strong></p>
+        <p><strong>Requêtes en cours, veuillez patienter...</strong></p>
     </div>
 
     {% if error %}
@@ -98,7 +135,7 @@ HTML_TEMPLATE = """
     {% endif %}
 
     {% if buyers_list %}
-        <h2>Résultats (3 premiers projets)</h2>
+        <h2>Résultats (11 premiers projets)</h2>
         <table>
             <thead>
                 <tr>
@@ -137,7 +174,6 @@ HTML_TEMPLATE = """
 
     <script>
         function showLoading() {
-            // Affiche le spinner et désactive le bouton pour éviter les doubles clics
             document.getElementById('loading').style.display = 'block';
             document.getElementById('submit-btn').disabled = true;
             document.getElementById('submit-btn').style.backgroundColor = '#95a5a6';
@@ -172,7 +208,7 @@ def index():
         except requests.exceptions.RequestException as e:
             error = f"Erreur lors de la communication avec l'API : {e}"
 
-    return render_template_string(HTML_TEMPLATE, buyers_list=buyers_list, error=error, token=token)
+    return render_template_string(HTML_TEMPLATE, buyers_list=buyers_list, error=error, token=token, debug_active=debug_mode)
 
 if __name__ == "__main__":
     app.run(host="127.0.0.1", port=8000, debug=True)
