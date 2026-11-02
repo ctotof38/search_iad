@@ -95,6 +95,10 @@ HTML_TEMPLATE = """
         th, td { border: 1px solid #e0e0e0; padding: 12px; text-align: left; font-size: 13px; vertical-align: top; }
         th { background-color: #3498db; color: white; }
         tr:nth-child(even) { background-color: #f9f9f9; }
+        
+        /* Style spécifique pour surcharger la couleur des lignes terminées en jaune pâle */
+        tr.terminated-row { background-color: #fef9e7 !important; }
+
         .error { color: #c0392b; background-color: #fadbd8; border: 1px solid #f5b7b1; padding: 12px; border-radius: 4px; margin-bottom: 20px; }
         .debug-info { background: #e8f8f5; border: 1px solid #a3e4d7; padding: 10px; border-radius: 4px; margin-bottom: 20px; font-size: 13px; color: #117a65; }
     </style>
@@ -110,7 +114,6 @@ HTML_TEMPLATE = """
         <label for="token"><strong>Token Applicatif</strong></label><br><br>
         <textarea name="token" id="token" required placeholder="Collez votre token ici..." onfocus="this.value=''">{{ token|default('') }}</textarea><br>
         
-        <!-- Case à cocher pour inclure ou non les projets terminés -->
         <div class="checkbox-container">
             <input type="checkbox" name="include_terminated" id="include_terminated" {% if include_terminated %}checked{% endif %}>
             <label for="include_terminated">Inclure les projets terminés</label>
@@ -148,7 +151,8 @@ HTML_TEMPLATE = """
             </thead>
             <tbody>
                 {% for buyer in buyers_list %}
-                <tr>
+                <!-- Application de la classe terminated-row si le projet est terminé -->
+                <tr class="{% if buyer.status and buyer.status.strip().lower() == 'terminated' %}terminated-row{% endif %}">
                     <td>
                         {% for c in buyer.contacts %}
                             {{ c.first_name or '' }}<br>
@@ -203,7 +207,6 @@ def index():
 
     if request.method == "POST":
         token = request.form.get("token", "").strip()
-        # Vérifie si la case à cocher est cochée
         include_terminated = 'include_terminated' in request.form
         headers = {"Accept": "application/json", "Authorization": f"Bearer {token}"}
         
@@ -216,7 +219,6 @@ def index():
                     project = projects[index]
                     buyer = Buyer(project)
                     
-                    # Si la case n'est PAS cochée, on ignore les projets terminés
                     if not include_terminated and str(buyer.status).strip().lower() == "terminated":
                         continue
                     
