@@ -71,7 +71,9 @@ HTML_TEMPLATE = """
         h1, h2 { color: #2c3e50; }
         form { background: #fff; padding: 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); margin-bottom: 20px; }
         textarea { width: 100%; height: 140px; padding: 10px; font-family: monospace; font-size: 13px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; resize: vertical; }
-        button { background-color: #3498db; color: white; padding: 10px 20px; border: none; border-radius: 4px; cursor: pointer; margin-top: 10px; font-size: 15px; }
+        .checkbox-container { margin: 15px 0; display: flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; }
+        .checkbox-container input { width: 16px; height: 16px; cursor: pointer; }
+        button { background-color: #3498db; color: white; padding: 10px 20px; border: none; border-radius: 4px; cursor: pointer; font-size: 15px; }
         button:hover { background-color: #2980b9; }
         
         #loading { display: none; text-align: center; margin-top: 20px; }
@@ -107,6 +109,13 @@ HTML_TEMPLATE = """
     <form method="POST" onsubmit="showLoading()">
         <label for="token"><strong>Token Applicatif</strong></label><br><br>
         <textarea name="token" id="token" required placeholder="Collez votre token ici..." onfocus="this.value=''">{{ token|default('') }}</textarea><br>
+        
+        <!-- Case à cocher pour inclure ou non les projets terminés -->
+        <div class="checkbox-container">
+            <input type="checkbox" name="include_terminated" id="include_terminated" {% if include_terminated %}checked{% endif %}>
+            <label for="include_terminated">Inclure les projets terminés</label>
+        </div>
+
         <button type="submit" id="submit-btn">Lancer les requêtes et afficher le tableau</button>
     </form>
 
@@ -120,7 +129,7 @@ HTML_TEMPLATE = """
     {% endif %}
 
     {% if buyers_list %}
-        <h2>Résultats (Projets actifs)</h2>
+        <h2>Résultats</h2>
         <table>
             <thead>
                 <tr>
@@ -190,9 +199,12 @@ def index():
     buyers_list = []
     error = None
     token = ""
+    include_terminated = False
 
     if request.method == "POST":
         token = request.form.get("token", "").strip()
+        # Vérifie si la case à cocher est cochée
+        include_terminated = 'include_terminated' in request.form
         headers = {"Accept": "application/json", "Authorization": f"Bearer {token}"}
         
         try:
@@ -204,8 +216,8 @@ def index():
                     project = projects[index]
                     buyer = Buyer(project)
                     
-                    # On ignore le projet s'il est terminé
-                    if str(buyer.status).strip().lower() == "terminated":
+                    # Si la case n'est PAS cochée, on ignore les projets terminés
+                    if not include_terminated and str(buyer.status).strip().lower() == "terminated":
                         continue
                     
                     add_details(base_url, headers, buyer.real_estate_project_id, buyer)
@@ -232,7 +244,14 @@ def index():
         except requests.exceptions.RequestException as e:
             error = f"Erreur lors de la communication avec l'API : {e}"
 
-    return render_template_string(HTML_TEMPLATE, buyers_list=buyers_list, error=error, token=token, debug_active=debug_mode)
+    return render_template_string(
+        HTML_TEMPLATE, 
+        buyers_list=buyers_list, 
+        error=error, 
+        token=token, 
+        include_terminated=include_terminated, 
+        debug_active=debug_mode
+    )
 
 if __name__ == "__main__":
     app.run(host="127.0.0.1", port=8000, debug=True)
