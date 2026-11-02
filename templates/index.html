@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
     <meta charset="utf-8">
-    <title>Export Projets Acquéreurs</title>
+    <title>Liste des acquéreurs</title>
     <style>
         body { font-family: Arial, sans-serif; margin: 30px; background-color: #f4f7f6; color: #333; }
         h1, h2 { color: #2c3e50; }
@@ -69,14 +69,14 @@
     </style>
 </head>
 <body>
-    <h1>Interface de consultation - Acquéreurs</h1>
+    <h1>Liste des acquéreurs</h1>
     
     {% if debug_active %}
         <div class="debug-info"><strong>Mode Debug Actif :</strong> Les réponses JSON des requêtes sont enregistrées dans <code>/tmp/api_debug_responses.json</code></div>
     {% endif %}
     
     <form id="search-form" method="POST" onsubmit="showLoading(event)">
-        <label for="token"><strong>Token Applicatif</strong></label><br><br>
+        <label for="token"><strong>Token Playiad</strong></label><br><br>
         <textarea name="token" id="token" required placeholder="Collez votre token ici..." 
                 onfocus="this.value=''"
                 onpaste="handlePaste(event)" 
@@ -86,7 +86,7 @@
             <label for="include_terminated">Inclure les projets terminés</label>
         </div>
 
-        <button type="submit" id="submit-btn">Lancer les requêtes et afficher le tableau</button>
+        <button type="submit" id="submit-btn">Lancer la recherche</button>
     </form>
 
     <div id="loading">
@@ -101,7 +101,6 @@
     {% if buyers_list %}
         <h2>Résultats</h2>
 
-        <!-- Panneau de filtres avancés -->
         <div class="filters-panel">
             <div class="filter-row">
                 <div class="filter-group">
@@ -197,7 +196,6 @@
     {% endif %}
 
     <script>
-        // Gestion du collage : nettoie les retours à la ligne et remet le curseur au début
         function handlePaste(event) {
             event.preventDefault();
             const pastedText = (event.clipboardData || window.clipboardData).getData('text');
@@ -206,13 +204,11 @@
             const textarea = event.target;
             textarea.value = cleanText;
             
-            // Remet le curseur et le défilement au tout début
             textarea.selectionStart = 0;
             textarea.selectionEnd = 0;
             textarea.scrollLeft = 0;
         }
 
-        // Touche Entrée déclenche la soumission du formulaire
         function handleKeyDown(event) {
             if (event.key === 'Enter') {
                 event.preventDefault();
@@ -257,7 +253,6 @@
                 }
             });
 
-            // Remplissage des cases à cocher Type de bien
             const typesContainer = document.getElementById("types-checkboxes");
             if (typesContainer) {
                 typesSet.forEach(val => {
@@ -276,7 +271,6 @@
                 });
             }
 
-            // Remplissage des cases à cocher Localisation
             const locContainer = document.getElementById("locations-checkboxes");
             if (locContainer) {
                 locationsSet.forEach(val => {
@@ -295,7 +289,6 @@
                 });
             }
 
-            // Remplissage du select Pièces min (de 1 jusqu'à maxRoomsVal)
             const roomsSelect = document.getElementById("filter-min-rooms");
             if (roomsSelect && maxRoomsVal > 0) {
                 for (let i = 1; i <= maxRoomsVal; i++) {

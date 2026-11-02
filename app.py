@@ -1,4 +1,4 @@
-#!/usr/init/env python
+#!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
 import os
@@ -107,7 +107,7 @@ def index():
                         
                         buyer.add_contact_info(contact_summary, phone_number, email)
                     
-                    # Calcul de la valeur effective de "Pièce min" (pièce min ou chambre min + 1)
+                    # Calculating the actual value of “Min Room” (min room or min bedroom + 1)
                     try:
                         r = int(buyer.min_number_of_rooms) if buyer.min_number_of_rooms != "" and buyer.min_number_of_rooms is not None else None
                     except (ValueError, TypeError):
