@@ -7,7 +7,24 @@
         body { font-family: Arial, sans-serif; margin: 30px; background-color: #f4f7f6; color: #333; }
         h1, h2 { color: #2c3e50; }
         form { background: #fff; padding: 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); margin-bottom: 20px; }
-        textarea { width: 100%; height: 140px; padding: 10px; font-family: monospace; font-size: 13px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; resize: vertical; }
+        
+        /* Textarea sur une seule ligne avec défilement horizontal */
+        textarea#token {
+            width: 100%;
+            height: 36px;
+            line-height: 24px;
+            padding: 5px 10px;
+            font-family: monospace;
+            font-size: 13px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            box-sizing: border-box;
+            resize: none;
+            white-space: nowrap;
+            overflow-x: auto;
+            overflow-y: hidden;
+        }
+
         .checkbox-container { margin: 15px 0; display: flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; }
         .checkbox-container input { width: 16px; height: 16px; cursor: pointer; }
         button { background-color: #3498db; color: white; padding: 10px 20px; border: none; border-radius: 4px; cursor: pointer; font-size: 15px; }
@@ -60,7 +77,9 @@
     
     <form id="search-form" method="POST" onsubmit="showLoading(event)">
         <label for="token"><strong>Token Applicatif</strong></label><br><br>
-        <textarea name="token" id="token" required placeholder="Collez votre token ici..." onfocus="this.value=''">{{ token|default('') }}</textarea><br>
+        <textarea name="token" id="token" required placeholder="Collez votre token ici..." 
+                  onpaste="handlePaste(event)" 
+                  onkeydown="handleKeyDown(event)">{{ token|default('') }}</textarea><br>
         
         <div class="checkbox-container">
             <input type="checkbox" name="include_terminated" id="include_terminated" {% if include_terminated %}checked{% endif %}>
@@ -178,6 +197,34 @@
     {% endif %}
 
     <script>
+        // Gestion du collage : nettoie les retours à la ligne et remet le curseur au début
+        function handlePaste(event) {
+            event.preventDefault();
+            const pastedText = (event.clipboardData || window.clipboardData).getData('text');
+            const cleanText = pastedText.replace(/[\r\n]+/g, '').trim();
+            
+            const textarea = event.target;
+            textarea.value = cleanText;
+            
+            // Remet le curseur et le défilement au tout début
+            textarea.selectionStart = 0;
+            textarea.selectionEnd = 0;
+            textarea.scrollLeft = 0;
+        }
+
+        // Touche Entrée déclenche la soumission du formulaire
+        function handleKeyDown(event) {
+            if (event.key === 'Enter') {
+                event.preventDefault();
+                const form = document.getElementById('search-form');
+                if (form.requestSubmit) {
+                    form.requestSubmit();
+                } else {
+                    form.submit();
+                }
+            }
+        }
+
         document.addEventListener("DOMContentLoaded", function() {
             const table = document.getElementById("buyers-table");
             if (!table) return;
@@ -286,13 +333,9 @@
                 const rowAreaStr = row.getAttribute("data-min-area");
                 const rowRoomsStr = row.getAttribute("data-min-rooms");
 
-                // Filtre Type
                 const matchType = checkedTypes.length === 0 || checkedTypes.some(t => rowType.includes(t));
-
-                // Filtre Localisation
                 const matchLoc = checkedLocs.length === 0 || checkedLocs.some(l => rowLoc.includes(l));
 
-                // Filtre Budget Max
                 let matchBudget = true;
                 if (maxBudgetLimit !== null) {
                     if (rowBudgetStr === "") {
@@ -303,7 +346,6 @@
                     }
                 }
 
-                // Filtre Surface Min
                 let matchArea = true;
                 if (minAreaLimit !== null) {
                     if (rowAreaStr !== "") {
@@ -312,11 +354,10 @@
                     }
                 }
 
-                // Filtre Pièces Min (au moins la valeur choisie)
                 let matchRooms = true;
                 if (minRoomsLimit !== null) {
                     if (rowRoomsStr === "") {
-                        matchRooms = false; // Exclu si non renseigné alors qu'un filtre de pièces est exigé
+                        matchRooms = false;
                     } else {
                         const rowRooms = parseInt(rowRoomsStr);
                         matchRooms = !isNaN(rowRooms) && rowRooms >= minRoomsLimit;
