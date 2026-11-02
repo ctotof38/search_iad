@@ -13,17 +13,26 @@
     {% endif %}
     
     <form id="search-form" method="POST" onsubmit="showLoading(event)">
-        <label for="token"><strong>Token Playiad</strong></label><br><br>
-        <textarea name="token" id="token" required placeholder="Collez votre token ici..." 
-                onfocus="this.value=''"
-                onpaste="handlePaste(event)" 
-                onkeydown="handleKeyDown(event)">{{ token|default('') }}</textarea>        
-        <div class="checkbox-container">
-            <input type="checkbox" name="include_terminated" id="include_terminated" {% if include_terminated %}checked{% endif %}>
-            <label for="include_terminated">Inclure les projets terminés</label>
+        <!-- En-tête cliquable pour replier / déplier -->
+        <div class="form-header" onclick="toggleForm()">
+            <label><strong>Paramètres de recherche & Token Playiad</strong></label>
+            <button type="button" id="toggle-btn" class="toggle-icon-btn">▲ Replier</button>
         </div>
 
-        <button type="submit" id="submit-btn">Lancer la recherche</button>
+        <!-- Corps du formulaire -->
+        <div id="form-body" style="margin-top: 15px;">
+            <br>
+            <textarea name="token" id="token" required placeholder="Collez votre token ici..." 
+                    onfocus="this.value=''"
+                    onpaste="handlePaste(event)" 
+                    onkeydown="handleKeyDown(event)">{{ token|default('') }}</textarea>        
+            <div class="checkbox-container">
+                <input type="checkbox" name="include_terminated" id="include_terminated" {% if include_terminated %}checked{% endif %}>
+                <label for="include_terminated">Inclure les projets terminés</label>
+            </div>
+
+            <button type="submit" id="submit-btn">Lancer la recherche</button>
+        </div>
     </form>
 
     <div id="loading">
@@ -36,8 +45,6 @@
     {% endif %}
 
     {% if buyers_list %}
-        <h2>Résultats</h2>
-
         <div class="filters-panel">
             <div class="filter-row">
                 <div class="filter-group">
@@ -133,6 +140,19 @@
     {% endif %}
 
     <script>
+        function toggleForm() {
+            const formBody = document.getElementById('form-body');
+            const toggleBtn = document.getElementById('toggle-btn');
+            
+            if (formBody.style.display === 'none') {
+                formBody.style.display = 'block';
+                toggleBtn.textContent = '▲ Replier';
+            } else {
+                formBody.style.display = 'none';
+                toggleBtn.textContent = '▼ Déplier';
+            }
+        }
+
         function handlePaste(event) {
             event.preventDefault();
             const pastedText = (event.clipboardData || window.clipboardData).getData('text');
@@ -160,7 +180,13 @@
 
         document.addEventListener("DOMContentLoaded", function() {
             const table = document.getElementById("buyers-table");
-            if (!table) return;
+            
+            // Si le tableau de résultats existe, replier automatiquement le panneau par défaut
+            if (table) {
+                toggleForm();
+            } else {
+                return;
+            }
 
             const rows = table.querySelectorAll("tbody tr");
             const typesSet = new Set();

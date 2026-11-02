@@ -60,3 +60,30 @@ tr.terminated-row { background-color: #fef9e7 !important; }
 
 .error { color: #c0392b; background-color: #fadbd8; border: 1px solid #f5b7b1; padding: 12px; border-radius: 4px; margin-bottom: 20px; }
 .debug-info { background: #e8f8f5; border: 1px solid #a3e4d7; padding: 10px; border-radius: 4px; margin-bottom: 20px; font-size: 13px; color: #117a65; }
+
+/* Styles pour le formulaire repliable */
+.form-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    cursor: pointer;
+    user-select: none;
+}
+.form-header label {
+    cursor: pointer;
+    font-size: 15px;
+}
+.toggle-icon-btn {
+    background: none;
+    border: none;
+    color: #3498db;
+    font-size: 14px;
+    font-weight: bold;
+    cursor: pointer;
+    padding: 4px 8px;
+    border-radius: 4px;
+    transition: background-color 0.2s;
+}
+.toggle-icon-btn:hover {
+    background-color: #f0f4f8;
+}
