@@ -1,5 +1,3 @@
-#!/usr/bin/env python
-
 import os
 from flask import Flask, render_template_string, request
 import requests
@@ -11,7 +9,6 @@ app = Flask(__name__)
 
 base_url = os.getenv("BASE_URL")
 
-# /api/buyer_project/projects?archived=0&project_status=1&project_status=5
 def get_buyers(base_url, headers):
     projects_url = f"{base_url}/api/buyer_project/projects?archived=0&project_status=1&project_status=5"
     response = requests.get(projects_url, headers=headers)
@@ -43,7 +40,6 @@ def add_details(base_url, headers, id, buyer: Buyer):
     except requests.exceptions.RequestException:
         pass
 
-# Template HTML intégré pour simplifier le déploiement en un seul fichier
 HTML_TEMPLATE = """
 <!doctype html>
 <html lang="fr">
@@ -57,6 +53,23 @@ HTML_TEMPLATE = """
         textarea { width: 100%; height: 140px; padding: 10px; font-family: monospace; font-size: 13px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; resize: vertical; }
         button { background-color: #3498db; color: white; padding: 10px 20px; border: none; border-radius: 4px; cursor: pointer; margin-top: 10px; font-size: 15px; }
         button:hover { background-color: #2980b9; }
+        
+        /* Styles pour le loader / animation */
+        #loading { display: none; text-align: center; margin-top: 20px; }
+        .spinner {
+            border: 6px solid #f3f3f3;
+            border-top: 6px solid #3498db;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 10px auto;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
         table { width: 100%; border-collapse: collapse; background: #fff; border-radius: 8px; overflow: hidden; box-shadow: 0 2px 4px rgba(0,0,0,0.1); margin-top: 20px; }
         th, td { border: 1px solid #e0e0e0; padding: 12px; text-align: left; font-size: 13px; }
         th { background-color: #3498db; color: white; }
@@ -67,10 +80,18 @@ HTML_TEMPLATE = """
 <body>
     <h1>Interface de consultation - Acquéreurs</h1>
     
-    <form method="POST">
+    <!-- Ajout de l'événement onsubmit pour afficher le loader -->
+    <form method="POST" onsubmit="showLoading()">
         <label for="token"><strong>Token Playiad</strong></label><br><br>
-<textarea name="token" id="token" required placeholder="Collez votre token ici..." onfocus="this.value=''()">{{ token|default('') }}</textarea><br>        <button type="submit">Lancer les requêtes et afficher le tableau</button>
+        <textarea name="token" id="token" required placeholder="Collez votre token ici..." onfocus="this.value=''()">{{ token|default('') }}</textarea><br>
+        <button type="submit" id="submit-btn">Lancer les requêtes et afficher le tableau</button>
     </form>
+
+    <!-- Bloc d'animation de chargement -->
+    <div id="loading">
+        <div class="spinner"></div>
+        <p><strong>Requêtes en cours auprès de l'API, veuillez patienter...</strong></p>
+    </div>
 
     {% if error %}
         <div class="error"><strong>Erreur :</strong> {{ error }}</div>
@@ -113,11 +134,19 @@ HTML_TEMPLATE = """
             </tbody>
         </table>
     {% endif %}
+
+    <script>
+        function showLoading() {
+            // Affiche le spinner et désactive le bouton pour éviter les doubles clics
+            document.getElementById('loading').style.display = 'block';
+            document.getElementById('submit-btn').disabled = true;
+            document.getElementById('submit-btn').style.backgroundColor = '#95a5a6';
+            document.getElementById('submit-btn').innerText = 'Chargement en cours...';
+        }
+    </script>
 </body>
 </html>
 """
-
-        # <textarea name="token" id="token" required placeholder="Collez votre long token ici...">{{ token|default('') }}</textarea><br>
 
 @app.route("/", methods=["GET", "POST"])
 def index():
