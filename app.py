@@ -47,22 +47,6 @@ def get_buyers(base_url, headers):
     save_to_debug_file("projects_list", projects)
     return projects
 
-def add_contact(base_url, headers, id, buyer: Buyer):
-    phone_number = None
-    email = None
-    if id:
-        contact_url = f"{base_url}/api/contact/contacts/{id}"
-        try:
-            contact_resp = requests.get(contact_url, headers=headers)
-            if contact_resp.status_code == 200:
-                contact_data = contact_resp.json()
-                phone_number = contact_data.get("phoneNumber")
-                email = contact_data.get("email")
-                save_to_debug_file("contact_detail", contact_data)
-        except requests.exceptions.RequestException:
-            pass
-    buyer.add_contact(phone_number, email)
-
 def add_details(base_url, headers, id, buyer: Buyer):
     detail_url = f"{base_url}/api/buyer_project/projects/{id}"
     try:
@@ -104,7 +88,7 @@ HTML_TEMPLATE = """
         }
 
         table { width: 100%; border-collapse: collapse; background: #fff; border-radius: 8px; overflow: hidden; box-shadow: 0 2px 4px rgba(0,0,0,0.1); margin-top: 20px; }
-        th, td { border: 1px solid #e0e0e0; padding: 12px; text-align: left; font-size: 13px; }
+        th, td { border: 1px solid #e0e0e0; padding: 12px; text-align: left; font-size: 13px; vertical-align: top; }
         th { background-color: #3498db; color: white; }
         tr:nth-child(even) { background-color: #f9f9f9; }
         .error { color: #c0392b; background-color: #fadbd8; border: 1px solid #f5b7b1; padding: 12px; border-radius: 4px; margin-bottom: 20px; }
@@ -120,7 +104,6 @@ HTML_TEMPLATE = """
     
     <form method="POST" onsubmit="showLoading()">
         <label for="token"><strong>Token Applicatif</strong></label><br><br>
-        <!-- Correction ici : onfocus="this.value=''" sans les parenthèses superflues -->
         <textarea name="token" id="token" required placeholder="Collez votre token ici..." onfocus="this.value=''">{{ token|default('') }}</textarea><br>
         <button type="submit" id="submit-btn">Lancer les requêtes et afficher le tableau</button>
     </form>
@@ -139,10 +122,10 @@ HTML_TEMPLATE = """
         <table>
             <thead>
                 <tr>
-                    <th>Prénom</th>
-                    <th>Nom</th>
-                    <th>Téléphone</th>
-                    <th>Email</th>
+                    <th>Prénom(s)</th>
+                    <th>Nom(s)</th>
+                    <th>Téléphone(s)</th>
+                    <th>Email(s)</th>
                     <th>Types de biens</th>
                     <th>Localisations</th>
                     <th>Budget Max</th>
@@ -155,10 +138,30 @@ HTML_TEMPLATE = """
             <tbody>
                 {% for buyer in buyers_list %}
                 <tr>
-                    <td>{{ buyer.first_name }}</td>
-                    <td>{{ buyer.last_name }}</td>
-                    <td>{{ buyer.phone_number or '' }}</td>
-                    <td>{{ buyer.email or '' }}</td>
+                    <!-- Affichage de tous les prénoms alignés verticalement -->
+                    <td>
+                        {% for c in buyer.contacts %}
+                            {{ c.first_name or '' }}<br>
+                        {% endfor %}
+                    </td>
+                    <!-- Affichage de tous les noms -->
+                    <td>
+                        {% for c in buyer.contacts %}
+                            {{ c.last_name or '' }}<br>
+                        {% endfor %}
+                    </td>
+                    <!-- Affichage de tous les téléphones -->
+                    <td>
+                        {% for c in buyer.contacts %}
+                            {{ c.phone_number or '' }}<br>
+                        {% endfor %}
+                    </td>
+                    <!-- Affichage de tous les emails -->
+                    <td>
+                        {% for c in buyer.contacts %}
+                            {{ c.email or '' }}<br>
+                        {% endfor %}
+                    </td>
                     <td>{{ buyer.property_types_str }}</td>
                     <td>{{ buyer.locations_str }}</td>
                     <td>{{ buyer.max_budget }}</td>
@@ -202,8 +205,29 @@ def index():
                 for index in range(0, min(11, len(projects))):
                     project = projects[index]
                     buyer = Buyer(project)
-                    add_contact(base_url, headers, buyer.physical_person_id, buyer)
+                    
+                    # Récupération des détails globaux du projet
                     add_details(base_url, headers, buyer.real_estate_project_id, buyer)
+                    
+                    # Récupération des infos pour chaque contact du projet
+                    contacts_list = project.get("contacts", [])
+                    for contact_summary in contacts_list:
+                        pp_id = contact_summary.get("physicalPersonId")
+                        phone_number, email = None, None
+                        if pp_id:
+                            contact_url = f"{base_url}/api/contact/contacts/{pp_id}"
+                            try:
+                                contact_resp = requests.get(contact_url, headers=headers)
+                                if contact_resp.status_code == 200:
+                                    contact_data = contact_resp.json()
+                                    phone_number = contact_data.get("phoneNumber")
+                                    email = contact_data.get("email")
+                                    save_to_debug_file("contact_detail", contact_data)
+                            except requests.exceptions.RequestException:
+                                pass
+                        
+                        buyer.add_contact_info(contact_summary, phone_number, email)
+                    
                     buyers_list.append(buyer)
         except requests.exceptions.RequestException as e:
             error = f"Erreur lors de la communication avec l'API : {e}"

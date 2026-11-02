@@ -1,44 +1,33 @@
 from typing import List, Dict, Any
 
 class Buyer:
-  def __init__(self, project: List[Dict[str, Any]]):
+  def __init__(self, project: Dict[str, Any]):
     self.real_estate_project_id = project.get("realEstateProjectId")
-
-    contacts_list = project.get("contacts", [])
-    self.first_name = None
-    self.last_name = None
-    if contacts_list:
-      first_contact = contacts_list[0]
-      self.first_name = first_contact.get("firstname")
-      self.last_name = first_contact.get("lastname") or first_contact.get("usageName")
-
-    self.phone_number = None
-    self.email = None
-    self.physical_person_id = None
+    self.contacts = []  # Liste pour stocker tous les contacts du projet
 
     self.min_area = project.get("minArea", "")
     self.min_number_of_bedrooms = project.get("minNumberOfBedrooms", "")
     self.min_number_of_rooms = project.get("minNumberOfRooms", "")
     self.max_budget = project.get("maxBudget", "")
+    
     locations = project.get("locations", [])
-    self.locations_str = (", ".join(locations)
-          if isinstance(locations, list)
-          else str(locations)
-      )
+    self.locations_str = (
+        ", ".join(locations)
+        if isinstance(locations, list)
+        else str(locations)
+    )
     self.property_types_str = ""
     self.personal_notes = ""
 
-    contacts_list = project.get("contacts", [])
-
-    if contacts_list:
-      first_contact = contacts_list[0]
-      self.first_name = first_contact.get("firstname")
-      self.last_name = first_contact.get("lastname") or first_contact.get("usageName")
-      self.physical_person_id = first_contact.get("physicalPersonId")
-
-  def add_contact(self, phone_number, email):
-    self.phone_number = phone_number
-    self.email = email
+  def add_contact_info(self, contact_data, phone_number, email):
+    """Ajoute un contact complet à la liste des contacts du projet."""
+    self.contacts.append({
+        "first_name": contact_data.get("firstname"),
+        "last_name": contact_data.get("lastname") or contact_data.get("usageName"),
+        "phone_number": phone_number,
+        "email": email,
+        "physical_person_id": contact_data.get("physicalPersonId")
+    })
 
   def add_details(self, detail_data):
     self.min_area = detail_data.get("minArea", self.min_area)
@@ -48,7 +37,7 @@ class Buyer:
     self.personal_notes = detail_data.get("personalNotes", "")
     property_types = detail_data.get("propertyTypes", [])
     self.property_types_str = (
-              ", ".join(property_types)
-              if isinstance(property_types, list)
-              else str(property_types)
-          )
+        ", ".join(property_types)
+        if isinstance(property_types, list)
+        else str(property_types)
+    )
