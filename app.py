@@ -92,10 +92,12 @@ HTML_TEMPLATE = """
             100% { transform: rotate(360deg); }
         }
 
-        /* Styles pour les panneaux de filtres à cases à cocher */
+        /* Styles pour les panneaux de filtres */
         .filters-panel { background: #fff; padding: 15px 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); margin-bottom: 20px; display: flex; flex-direction: column; gap: 15px; }
-        .filter-group { display: flex; flex-direction: column; gap: 6px; }
+        .filter-row { display: flex; gap: 20px; flex-wrap: wrap; }
+        .filter-group { display: flex; flex-direction: column; gap: 6px; flex: 1; min-width: 250px; }
         .filter-group label strong { color: #2c3e50; font-size: 14px; }
+        .filter-group input[type="number"] { padding: 6px 10px; border: 1px solid #ccc; border-radius: 4px; font-size: 13px; }
         .checkbox-list { display: flex; flex-wrap: wrap; gap: 15px; max-height: 120px; overflow-y: auto; padding: 8px; border: 1px solid #e0e0e0; border-radius: 4px; background: #fafafa; }
         .checkbox-item { display: flex; align-items: center; gap: 5px; font-size: 13px; cursor: pointer; }
         .filters-actions { display: flex; justify-content: flex-end; }
@@ -120,7 +122,6 @@ HTML_TEMPLATE = """
         <div class="debug-info"><strong>Mode Debug Actif :</strong> Les réponses JSON des requêtes sont enregistrées dans <code>/tmp/api_debug_responses.json</code></div>
     {% endif %}
     
-    <!-- Formulaire avec masquage automatique pour afficher le spinner -->
     <form id="search-form" method="POST" onsubmit="showLoading(event)">
         <label for="token"><strong>Token Applicatif</strong></label><br><br>
         <textarea name="token" id="token" required placeholder="Collez votre token ici..." onfocus="this.value=''">{{ token|default('') }}</textarea><br>
@@ -145,19 +146,29 @@ HTML_TEMPLATE = """
     {% if buyers_list %}
         <h2>Résultats</h2>
 
-        <!-- Panneau de filtres intelligents à cases à cocher -->
+        <!-- Panneau de filtres avancés -->
         <div class="filters-panel">
-            <div class="filter-group">
-                <label><strong>Filtrer par Type de bien</strong></label>
-                <div id="types-checkboxes" class="checkbox-list">
-                    <!-- Généré dynamiquement en JavaScript -->
+            <div class="filter-row">
+                <div class="filter-group">
+                    <label><strong>Filtrer par Type de bien</strong></label>
+                    <div id="types-checkboxes" class="checkbox-list"></div>
+                </div>
+
+                <div class="filter-group">
+                    <label><strong>Filtrer par Localisation</strong></label>
+                    <div id="locations-checkboxes" class="checkbox-list"></div>
                 </div>
             </div>
 
-            <div class="filter-group">
-                <label><strong>Filtrer par Localisation</strong></label>
-                <div id="locations-checkboxes" class="checkbox-list">
-                    <!-- Généré dynamiquement en JavaScript -->
+            <div class="filter-row">
+                <div class="filter-group">
+                    <label for="filter-max-budget"><strong>Budget max</strong></label>
+                    <input type="number" id="filter-max-budget" placeholder="Ex: 300000" oninput="applyFilters()">
+                </div>
+
+                <div class="filter-group">
+                    <label for="filter-min-area"><strong>Surface min</strong></label>
+                    <input type="number" id="filter-min-area" placeholder="Ex: 80" oninput="applyFilters()">
                 </div>
             </div>
 
@@ -186,7 +197,9 @@ HTML_TEMPLATE = """
                 {% for buyer in buyers_list %}
                 <tr class="{% if buyer.status and buyer.status.strip().lower() == 'terminated' %}terminated-row{% endif %}"
                     data-property-type="{{ buyer.property_types_str or '' }}"
-                    data-location="{{ buyer.locations_str or '' }}">
+                    data-location="{{ buyer.locations_str or '' }}"
+                    data-max-budget="{{ buyer.max_budget if buyer.max_budget != '' else '' }}"
+                    data-min-area="{{ buyer.min_area if buyer.min_area != '' else '' }}">
                     <td>
                         {% for c in buyer.contacts %}
                             {{ c.first_name or '' }}<br>
@@ -229,7 +242,6 @@ HTML_TEMPLATE = """
             const typesSet = new Set();
             const locationsSet = new Set();
 
-            // Éclatement des listes de types et localisations (séparées par des virgules)
             rows.forEach(row => {
                 const typeVal = row.getAttribute("data-property-type");
                 if (typeVal) {
@@ -248,7 +260,6 @@ HTML_TEMPLATE = """
                 }
             });
 
-            // Génération des cases à cocher pour les types de biens
             const typesContainer = document.getElementById("types-checkboxes");
             if (typesContainer) {
                 typesSet.forEach(val => {
@@ -267,7 +278,6 @@ HTML_TEMPLATE = """
                 });
             }
 
-            // Génération des cases à cocher pour les localisations
             const locContainer = document.getElementById("locations-checkboxes");
             if (locContainer) {
                 locationsSet.forEach(val => {
@@ -288,27 +298,55 @@ HTML_TEMPLATE = """
         });
 
         function applyFilters() {
-            // Récupère tous les types cochés
             const checkedTypes = Array.from(document.querySelectorAll('input[name="filter-type-cb"]:checked'))
                                       .map(cb => cb.value);
 
-            // Récupère toutes les localisations cochées
             const checkedLocs = Array.from(document.querySelectorAll('input[name="filter-loc-cb"]:checked'))
                                      .map(cb => cb.value);
+
+            const maxBudgetInput = document.getElementById("filter-max-budget").value;
+            const maxBudgetLimit = maxBudgetInput !== "" ? parseFloat(maxBudgetInput) : null;
+
+            const minAreaInput = document.getElementById("filter-min-area").value;
+            const minAreaLimit = minAreaInput !== "" ? parseFloat(minAreaInput) : null;
 
             const rows = document.querySelectorAll("#buyers-table tbody tr");
 
             rows.forEach(row => {
                 const rowType = (row.getAttribute("data-property-type") || "").toLowerCase();
                 const rowLoc = (row.getAttribute("data-location") || "").toLowerCase();
+                
+                const rowBudgetStr = row.getAttribute("data-max-budget");
+                const rowAreaStr = row.getAttribute("data-min-area");
 
-                // Si aucun type n'est coché, tout passe. Sinon, l'un des types cochés doit être présent.
+                // Filtre Type
                 const matchType = checkedTypes.length === 0 || checkedTypes.some(t => rowType.includes(t));
 
-                // Si aucune localisation n'est cochée, tout passe. Sinon, l'une des localisations cochées doit être présente.
+                // Filtre Localisation
                 const matchLoc = checkedLocs.length === 0 || checkedLocs.some(l => rowLoc.includes(l));
 
-                if (matchType && matchLoc) {
+                // Filtre Budget Max : Le budget du projet doit être inférieur ou égal au filtre saisi
+                let matchBudget = true;
+                if (maxBudgetLimit !== null) {
+                    if (rowBudgetStr === "") {
+                        matchBudget = false; // Exclut si pas de budget renseigné et filtre actif
+                    } else {
+                        const rowBudget = parseFloat(rowBudgetStr);
+                        matchBudget = !isNaN(rowBudget) && rowBudget <= maxBudgetLimit;
+                    }
+                }
+
+                // Filtre Surface Min : Conserve si valeur vide OU supérieure ou égale au filtre saisi
+                let matchArea = true;
+                if (minAreaLimit !== null) {
+                    if (rowAreaStr !== "") {
+                        const rowArea = parseFloat(rowAreaStr);
+                        matchArea = isNaN(rowArea) || rowArea >= minAreaLimit;
+                    }
+                    // Si rowAreaStr est vide, matchArea reste true (comme demandé : "une valeur vide ou supérieure")
+                }
+
+                if (matchType && matchLoc && matchBudget && matchArea) {
                     row.style.display = "";
                 } else {
                     row.style.display = "none";
@@ -320,21 +358,20 @@ HTML_TEMPLATE = """
             document.querySelectorAll('input[name="filter-type-cb"], input[name="filter-loc-cb"]').forEach(cb => {
                 cb.checked = false;
             });
+            document.getElementById("filter-max-budget").value = "";
+            document.getElementById("filter-min-area").value = "";
             applyFilters();
         }
 
         function showLoading(event) {
             event.preventDefault();
             
-            // Masque le formulaire pour forcer la visibilité immédiate du loader
             const formEl = document.getElementById('search-form');
             if (formEl) formEl.style.display = 'none';
 
-            // Affiche le bloc de chargement
             const loadingEl = document.getElementById('loading');
             if (loadingEl) loadingEl.style.display = 'block';
             
-            // Envoie le formulaire après un court délai pour laisser le navigateur rendre l'animation
             setTimeout(function() {
                 event.target.submit();
             }, 100);
