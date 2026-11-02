@@ -78,9 +78,9 @@
     <form id="search-form" method="POST" onsubmit="showLoading(event)">
         <label for="token"><strong>Token Applicatif</strong></label><br><br>
         <textarea name="token" id="token" required placeholder="Collez votre token ici..." 
-                  onpaste="handlePaste(event)" 
-                  onkeydown="handleKeyDown(event)">{{ token|default('') }}</textarea><br>
-        
+                onfocus="this.value=''"
+                onpaste="handlePaste(event)" 
+                onkeydown="handleKeyDown(event)">{{ token|default('') }}</textarea>        
         <div class="checkbox-container">
             <input type="checkbox" name="include_terminated" id="include_terminated" {% if include_terminated %}checked{% endif %}>
             <label for="include_terminated">Inclure les projets terminés</label>
