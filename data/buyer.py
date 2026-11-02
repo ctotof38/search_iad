@@ -1,9 +1,10 @@
+import re
 from typing import List, Dict, Any
 
 class Buyer:
   def __init__(self, project: Dict[str, Any]):
     self.real_estate_project_id = project.get("realEstateProjectId")
-    self.contacts = []  # Liste pour stocker tous les contacts du projet
+    self.contacts = []
 
     self.min_area = project.get("minArea", "")
     self.min_number_of_bedrooms = project.get("minNumberOfBedrooms", "")
@@ -11,17 +12,38 @@ class Buyer:
     self.max_budget = project.get("maxBudget", "")
     self.status = project.get("status", "")
     
-    locations = project.get("locations", [])
-    self.locations_str = (
-        ", ".join(locations)
-        if isinstance(locations, list)
-        else str(locations)
-    )
+    # Nettoyage des localisations et suppression des doublons
+    raw_locations = project.get("locations", [])
+    cleaned_locations = []
+    seen_locations = set()
+    
+    if isinstance(raw_locations, list):
+      for loc in raw_locations:
+        # 1. Supprime le mot "France"
+        loc_clean = loc.replace("France", "")
+        # 2. Supprime le code postal à 5 chiffres au début
+        loc_clean = re.sub(r'^\d{5}\b', '', loc_clean)
+        # 3. Nettoie les espaces, virgules ou tirets superflus
+        loc_clean = loc_clean.strip(" ,-")
+        
+        if not loc_clean:
+          loc_clean = loc
+          
+        # Ajout uniquement si la localisation nettoyée n'a pas déjà été traitée
+        if loc_clean not in seen_locations:
+          seen_locations.add(loc_clean)
+          cleaned_locations.append(loc_clean)
+          
+      self.locations_str = ", ".join(cleaned_locations)
+    else:
+      loc_str = str(raw_locations).replace("France", "")
+      loc_str = re.sub(r'^\d{5}\b', '', loc_str).strip(" ,-")
+      self.locations_str = loc_str if loc_str else str(raw_locations)
+
     self.property_types_str = ""
     self.personal_notes = ""
 
   def add_contact_info(self, contact_data, phone_number, email):
-    """Ajoute un contact complet à la liste des contacts du projet."""
     self.contacts.append({
         "first_name": contact_data.get("firstname"),
         "last_name": contact_data.get("lastname") or contact_data.get("usageName"),
@@ -38,15 +60,12 @@ class Buyer:
     self.personal_notes = detail_data.get("personalNotes", "")
     
     property_types = detail_data.get("propertyTypes", [])
-    
-    # Dictionnaire de traduction (vous pourrez en ajouter d'autres ici facilement)
     translations = {
         "apartment": "appartement",
         "house": "maison"
     }
     
     if isinstance(property_types, list):
-      # On parcourt la liste, on traduit si la clé existe (en minuscules pour éviter les soucis de casse), sinon on garde l'original
       translated_types = [
           translations.get(str(pt).strip().lower(), pt) 
           for pt in property_types
