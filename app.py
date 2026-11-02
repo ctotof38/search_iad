@@ -1,4 +1,5 @@
-#!/usr/bin/env python
+#!/usr/init/env python
+# -*- coding: utf-8 -*-
 
 import os
 import json
@@ -76,27 +77,31 @@ HTML_TEMPLATE = """
         button { background-color: #3498db; color: white; padding: 10px 20px; border: none; border-radius: 4px; cursor: pointer; font-size: 15px; }
         button:hover { background-color: #2980b9; }
         
-        #loading { display: none; text-align: center; margin-top: 20px; }
+        #loading { display: none; text-align: center; margin: 40px 0; }
         .spinner {
             border: 6px solid #f3f3f3;
             border-top: 6px solid #3498db;
             border-radius: 50%;
-            width: 40px;
-            height: 40px;
+            width: 50px;
+            height: 50px;
             animation: spin 1s linear infinite;
-            margin: 0 auto 10px auto;
+            margin: 0 auto 15px auto;
         }
         @keyframes spin {
             0% { transform: rotate(0deg); }
             100% { transform: rotate(360deg); }
         }
 
-        table { width: 100%; border-collapse: collapse; background: #fff; border-radius: 8px; overflow: hidden; box-shadow: 0 2px 4px rgba(0,0,0,0.1); margin-top: 20px; }
+        .filters-bar { margin-bottom: 15px; display: flex; gap: 15px; align-items: center; background: #fff; padding: 15px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
+        .filters-bar select { padding: 6px 10px; border-radius: 4px; border: 1px solid #ccc; font-size: 13px; background: #fff; }
+        .filters-bar button { background-color: #e74c3c; padding: 6px 12px; font-size: 13px; }
+        .filters-bar button:hover { background-color: #c0392b; }
+
+        table { width: 100%; border-collapse: collapse; background: #fff; border-radius: 8px; overflow: hidden; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
         th, td { border: 1px solid #e0e0e0; padding: 12px; text-align: left; font-size: 13px; vertical-align: top; }
         th { background-color: #3498db; color: white; }
         tr:nth-child(even) { background-color: #f9f9f9; }
         
-        /* Style spécifique pour surcharger la couleur des lignes terminées en jaune pâle */
         tr.terminated-row { background-color: #fef9e7 !important; }
 
         .error { color: #c0392b; background-color: #fadbd8; border: 1px solid #f5b7b1; padding: 12px; border-radius: 4px; margin-bottom: 20px; }
@@ -110,7 +115,8 @@ HTML_TEMPLATE = """
         <div class="debug-info"><strong>Mode Debug Actif :</strong> Les réponses JSON des requêtes sont enregistrées dans <code>/tmp/api_debug_responses.json</code></div>
     {% endif %}
     
-    <form method="POST" onsubmit="showLoading()">
+    <!-- Ajout d'un ID au formulaire pour le cibler en JS -->
+    <form id="search-form" method="POST" onsubmit="showLoading(event)">
         <label for="token"><strong>Token Applicatif</strong></label><br><br>
         <textarea name="token" id="token" required placeholder="Collez votre token ici..." onfocus="this.value=''">{{ token|default('') }}</textarea><br>
         
@@ -124,7 +130,7 @@ HTML_TEMPLATE = """
 
     <div id="loading">
         <div class="spinner"></div>
-        <p><strong>Requêtes en cours, veuillez patienter...</strong></p>
+        <p><strong>Requêtes en cours auprès de l'API, veuillez patienter...</strong></p>
     </div>
 
     {% if error %}
@@ -133,7 +139,24 @@ HTML_TEMPLATE = """
 
     {% if buyers_list %}
         <h2>Résultats</h2>
-        <table>
+
+        <div class="filters-bar">
+            <div>
+                <label for="filter-type"><strong>Filtrer par Type de bien :</strong></label>
+                <select id="filter-type" onchange="applyFilters()">
+                    <option value="">-- Tous --</option>
+                </select>
+            </div>
+            <div>
+                <label for="filter-location"><strong>Filtrer par Localisation :</strong></label>
+                <select id="filter-location" onchange="applyFilters()">
+                    <option value="">-- Toutes --</option>
+                </select>
+            </div>
+            <button type="button" onclick="resetFilters()">Annuler les filtres</button>
+        </div>
+
+        <table id="buyers-table">
             <thead>
                 <tr>
                     <th>Prénom(s)</th>
@@ -151,8 +174,9 @@ HTML_TEMPLATE = """
             </thead>
             <tbody>
                 {% for buyer in buyers_list %}
-                <!-- Application de la classe terminated-row si le projet est terminé -->
-                <tr class="{% if buyer.status and buyer.status.strip().lower() == 'terminated' %}terminated-row{% endif %}">
+                <tr class="{% if buyer.status and buyer.status.strip().lower() == 'terminated' %}terminated-row{% endif %}"
+                    data-property-type="{{ buyer.property_types_str or '' }}"
+                    data-location="{{ buyer.locations_str or '' }}">
                     <td>
                         {% for c in buyer.contacts %}
                             {{ c.first_name or '' }}<br>
@@ -173,8 +197,8 @@ HTML_TEMPLATE = """
                             {{ c.email or '' }}<br>
                         {% endfor %}
                     </td>
-                    <td>{{ buyer.property_types_str or '' }}</td>
-                    <td>{{ buyer.locations_str or '' }}</td>
+                    <td class="col-type">{{ buyer.property_types_str or '' }}</td>
+                    <td class="col-location">{{ buyer.locations_str or '' }}</td>
                     <td>{{ buyer.max_budget or '' }}</td>
                     <td>{{ buyer.min_area or '' }}</td>
                     <td>{{ buyer.min_number_of_bedrooms or '' }}</td>
@@ -187,11 +211,85 @@ HTML_TEMPLATE = """
     {% endif %}
 
     <script>
-        function showLoading() {
-            document.getElementById('loading').style.display = 'block';
-            document.getElementById('submit-btn').disabled = true;
-            document.getElementById('submit-btn').style.backgroundColor = '#95a5a6';
-            document.getElementById('submit-btn').innerText = 'Chargement en cours...';
+        document.addEventListener("DOMContentLoaded", function() {
+            const table = document.getElementById("buyers-table");
+            if (!table) return;
+
+            const rows = table.querySelectorAll("tbody tr");
+            const typesSet = new Set();
+            const locationsSet = new Set();
+
+            rows.forEach(row => {
+                const typeVal = row.getAttribute("data-property-type");
+                const locVal = row.getAttribute("data-location");
+                if (typeVal) typesSet.add(typeVal.trim());
+                if (locVal) locationsSet.add(locVal.trim());
+            });
+
+            const typeSelect = document.getElementById("filter-type");
+            if (typeSelect) {
+                typesSet.forEach(val => {
+                    let opt = document.createElement("option");
+                    opt.value = val;
+                    opt.textContent = val;
+                    typeSelect.appendChild(opt);
+                });
+            }
+
+            const locSelect = document.getElementById("filter-location");
+            if (locSelect) {
+                locationsSet.forEach(val => {
+                    let opt = document.createElement("option");
+                    opt.value = val;
+                    opt.textContent = val;
+                    locSelect.appendChild(opt);
+                });
+            }
+        });
+
+        function applyFilters() {
+            const typeEl = document.getElementById("filter-type");
+            const locEl = document.getElementById("filter-location");
+            if (!typeEl || !locEl) return;
+
+            const selectedType = typeEl.value.toLowerCase();
+            const selectedLoc = locEl.value.toLowerCase();
+            const rows = document.querySelectorAll("#buyers-table tbody tr");
+
+            rows.forEach(row => {
+                const rowType = (row.getAttribute("data-property-type") || "").toLowerCase();
+                const rowLoc = (row.getAttribute("data-location") || "").toLowerCase();
+
+                const matchType = !selectedType || rowType.includes(selectedType);
+                const matchLoc = !selectedLoc || rowLoc.includes(selectedLoc);
+
+                row.style.display = (matchType && matchLoc) ? "" : "none";
+            });
+        }
+
+        function resetFilters() {
+            const typeEl = document.getElementById("filter-type");
+            const locEl = document.getElementById("filter-location");
+            if (typeEl) typeEl.value = "";
+            if (locEl) locEl.value = "";
+            applyFilters();
+        }
+
+        function showLoading(event) {
+            event.preventDefault();
+            
+            // Masque le formulaire pour forcer la visibilité immédiate du loader
+            const formEl = document.getElementById('search-form');
+            if (formEl) formEl.style.display = 'none';
+
+            // Affiche le bloc de chargement
+            const loadingEl = document.getElementById('loading');
+            if (loadingEl) loadingEl.style.display = 'block';
+            
+            // Envoie le formulaire après un court délai pour laisser le navigateur rendre l'animation
+            setTimeout(function() {
+                event.target.submit();
+            }, 100);
         }
     </script>
 </body>
