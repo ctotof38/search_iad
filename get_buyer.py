@@ -4,7 +4,9 @@ import argparse
 import csv
 import sys
 import requests
+import os
 from data.buyer import Buyer
+from dotenv import load_dotenv
 
 
 def get_buyers(base_url, headers):
@@ -61,8 +63,9 @@ def add_details(base_url, headers, id, buyer: Buyer):
     )
 
 
+if __name__ == "__main__":
+  load_dotenv()
 
-def main():
   parser = argparse.ArgumentParser(
       description=(
           "Export du premier projet immobilier acheteur au format CSV"
@@ -71,16 +74,13 @@ def main():
   parser.add_argument(
       "--token", required=True, help="Token Bearer pour l'authentification"
   )
-  parser.add_argument(
-      "--base-url",
-      default="https://api.playiad.com",
-      help="URL de base du serveur API (ex: https://mon-serveur.com)",
-  )
   args = parser.parse_args()
+
+  base_url = os.getenv("BASE_URL")
 
   headers = {"Accept": "application/json", "Authorization": f"Bearer {args.token}"}
 
-  projects = get_buyers(args.base_url, headers)
+  projects = get_buyers(base_url, headers)
 
   # all projects
   # for project in projects:
@@ -90,9 +90,9 @@ def main():
     project = projects[index]
     buyer = Buyer(project)
 
-    add_contact(args.base_url, headers, buyer.physical_person_id, buyer)
+    add_contact(base_url, headers, buyer.physical_person_id, buyer)
 
-    add_details(args.base_url, headers, buyer.real_estate_project_id, buyer)
+    add_details(base_url, headers, buyer.real_estate_project_id, buyer)
 
     fieldnames = [
         "firstName",
@@ -125,7 +125,3 @@ def main():
     writer = csv.DictWriter(sys.stdout, fieldnames=fieldnames)
     writer.writeheader()
     writer.writerow(row)
-
-
-if __name__ == "__main__":
-  main()
