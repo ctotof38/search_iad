@@ -134,47 +134,49 @@ def main():
 
   projects = get_buyers(args.base_url, headers)
 
+  # all projects
   # for project in projects:
 
-  # On ne traite que le premier élément
-  project = projects[0]
-  buyer = Buyer(project)
+  # only some projects
+  for index in range(0,3):
+    project = projects[index]
+    buyer = Buyer(project)
 
-  add_contact(args.base_url, headers, buyer.physical_person_id, buyer)
+    add_contact(args.base_url, headers, buyer.physical_person_id, buyer)
 
-  add_details(args.base_url, headers, buyer.real_estate_project_id, buyer)
+    add_details(args.base_url, headers, buyer.real_estate_project_id, buyer)
 
-  fieldnames = [
-      "firstName",
-      "lastName",
-      "phoneNumber",
-      "email",
-      "propertyTypes",
-      "locations",
-      "maxBudget",
-      "minArea",
-      "minNumberOfBedrooms",
-      "minNumberOfRooms",
-      "personalNotes",
-  ]
+    fieldnames = [
+        "firstName",
+        "lastName",
+        "phoneNumber",
+        "email",
+        "propertyTypes",
+        "locations",
+        "maxBudget",
+        "minArea",
+        "minNumberOfBedrooms",
+        "minNumberOfRooms",
+        "personalNotes",
+    ]
 
-  row = {
-      "firstName": buyer.first_name,
-      "lastName": buyer.last_name,
-      "phoneNumber": buyer.phone_number,
-      "email": buyer.email,
-      "propertyTypes": buyer.property_types_str,
-      "locations": buyer.locations_str,
-      "maxBudget": buyer.max_budget,
-      "minArea": buyer.min_area,
-      "minNumberOfBedrooms": buyer.min_number_of_bedrooms,
-      "minNumberOfRooms": buyer.min_number_of_rooms,
-      "personalNotes": buyer.personal_notes,
-  }
+    row = {
+        "firstName": buyer.first_name,
+        "lastName": buyer.last_name,
+        "phoneNumber": buyer.phone_number,
+        "email": buyer.email,
+        "propertyTypes": buyer.property_types_str,
+        "locations": buyer.locations_str,
+        "maxBudget": buyer.max_budget,
+        "minArea": buyer.min_area,
+        "minNumberOfBedrooms": buyer.min_number_of_bedrooms,
+        "minNumberOfRooms": buyer.min_number_of_rooms,
+        "personalNotes": buyer.personal_notes,
+    }
 
-  writer = csv.DictWriter(sys.stdout, fieldnames=fieldnames)
-  writer.writeheader()
-  writer.writerow(row)
+    writer = csv.DictWriter(sys.stdout, fieldnames=fieldnames)
+    writer.writeheader()
+    writer.writerow(row)
 
 
 if __name__ == "__main__":
