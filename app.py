@@ -1,4 +1,4 @@
-#!/usr/init/env python
+#!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
 import os
@@ -14,6 +14,7 @@ app = Flask(__name__)
 
 base_url = os.getenv("BASE_URL")
 debug_mode = os.getenv("DEBUG_MODE", "false").lower() == "true"
+max_elem = int(os.getenv("MAX_ELEM", 11))  # Récupération de MAX_ELEM depuis le .env
 
 def save_to_debug_file(endpoint_name, data):
     """Enregistre ou ajoute le résultat JSON dans un fichier unique sous /tmp si le debug est actif."""
@@ -78,8 +79,10 @@ def index():
             if not projects:
                 error = "Aucun projet trouvé."
             else:
-                for index in range(0, min(11, len(projects))):
-                    project = projects[index]
+                # Si DEBUG_MODE est True, on limite à MAX_ELEM, sinon on parcourt toute la liste
+                projects_to_process = projects[:max_elem] if debug_mode else projects
+
+                for project in projects_to_process:
                     buyer = Buyer(project)
                     
                     if not include_terminated and str(buyer.status).strip().lower() == "terminated":
