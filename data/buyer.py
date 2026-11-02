@@ -35,9 +35,22 @@ class Buyer:
     self.min_number_of_rooms = detail_data.get("minNumberOfRooms", self.min_number_of_rooms)
     self.max_budget = detail_data.get("maxBudget", self.max_budget)
     self.personal_notes = detail_data.get("personalNotes", "")
+    
     property_types = detail_data.get("propertyTypes", [])
-    self.property_types_str = (
-        ", ".join(property_types)
-        if isinstance(property_types, list)
-        else str(property_types)
-    )
+    
+    # Dictionnaire de traduction (vous pourrez en ajouter d'autres ici facilement)
+    translations = {
+        "apartment": "appartement",
+        "house": "maison"
+    }
+    
+    if isinstance(property_types, list):
+      # On parcourt la liste, on traduit si la clé existe (en minuscules pour éviter les soucis de casse), sinon on garde l'original
+      translated_types = [
+          translations.get(str(pt).strip().lower(), pt) 
+          for pt in property_types
+      ]
+      self.property_types_str = ", ".join(translated_types)
+    else:
+      pt_str = str(property_types).strip()
+      self.property_types_str = translations.get(pt_str.lower(), pt_str)
