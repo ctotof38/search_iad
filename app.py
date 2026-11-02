@@ -92,10 +92,15 @@ HTML_TEMPLATE = """
             100% { transform: rotate(360deg); }
         }
 
-        .filters-bar { margin-bottom: 15px; display: flex; gap: 15px; align-items: center; background: #fff; padding: 15px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
-        .filters-bar select { padding: 6px 10px; border-radius: 4px; border: 1px solid #ccc; font-size: 13px; background: #fff; }
-        .filters-bar button { background-color: #e74c3c; padding: 6px 12px; font-size: 13px; }
-        .filters-bar button:hover { background-color: #c0392b; }
+        /* Styles pour les panneaux de filtres à cases à cocher */
+        .filters-panel { background: #fff; padding: 15px 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); margin-bottom: 20px; display: flex; flex-direction: column; gap: 15px; }
+        .filter-group { display: flex; flex-direction: column; gap: 6px; }
+        .filter-group label strong { color: #2c3e50; font-size: 14px; }
+        .checkbox-list { display: flex; flex-wrap: wrap; gap: 15px; max-height: 120px; overflow-y: auto; padding: 8px; border: 1px solid #e0e0e0; border-radius: 4px; background: #fafafa; }
+        .checkbox-item { display: flex; align-items: center; gap: 5px; font-size: 13px; cursor: pointer; }
+        .filters-actions { display: flex; justify-content: flex-end; }
+        .filters-actions button { background-color: #e74c3c; padding: 8px 16px; font-size: 13px; }
+        .filters-actions button:hover { background-color: #c0392b; }
 
         table { width: 100%; border-collapse: collapse; background: #fff; border-radius: 8px; overflow: hidden; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
         th, td { border: 1px solid #e0e0e0; padding: 12px; text-align: left; font-size: 13px; vertical-align: top; }
@@ -115,7 +120,7 @@ HTML_TEMPLATE = """
         <div class="debug-info"><strong>Mode Debug Actif :</strong> Les réponses JSON des requêtes sont enregistrées dans <code>/tmp/api_debug_responses.json</code></div>
     {% endif %}
     
-    <!-- Ajout d'un ID au formulaire pour le cibler en JS -->
+    <!-- Formulaire avec masquage automatique pour afficher le spinner -->
     <form id="search-form" method="POST" onsubmit="showLoading(event)">
         <label for="token"><strong>Token Applicatif</strong></label><br><br>
         <textarea name="token" id="token" required placeholder="Collez votre token ici..." onfocus="this.value=''">{{ token|default('') }}</textarea><br>
@@ -130,7 +135,7 @@ HTML_TEMPLATE = """
 
     <div id="loading">
         <div class="spinner"></div>
-        <p><strong>Requêtes en cours auprès de l'API, veuillez patienter...</strong></p>
+        <p><strong>Requêtes en cours, veuillez patienter...</strong></p>
     </div>
 
     {% if error %}
@@ -140,20 +145,25 @@ HTML_TEMPLATE = """
     {% if buyers_list %}
         <h2>Résultats</h2>
 
-        <div class="filters-bar">
-            <div>
-                <label for="filter-type"><strong>Filtrer par Type de bien :</strong></label>
-                <select id="filter-type" onchange="applyFilters()">
-                    <option value="">-- Tous --</option>
-                </select>
+        <!-- Panneau de filtres intelligents à cases à cocher -->
+        <div class="filters-panel">
+            <div class="filter-group">
+                <label><strong>Filtrer par Type de bien</strong></label>
+                <div id="types-checkboxes" class="checkbox-list">
+                    <!-- Généré dynamiquement en JavaScript -->
+                </div>
             </div>
-            <div>
-                <label for="filter-location"><strong>Filtrer par Localisation :</strong></label>
-                <select id="filter-location" onchange="applyFilters()">
-                    <option value="">-- Toutes --</option>
-                </select>
+
+            <div class="filter-group">
+                <label><strong>Filtrer par Localisation</strong></label>
+                <div id="locations-checkboxes" class="checkbox-list">
+                    <!-- Généré dynamiquement en JavaScript -->
+                </div>
             </div>
-            <button type="button" onclick="resetFilters()">Annuler les filtres</button>
+
+            <div class="filters-actions">
+                <button type="button" onclick="resetFilters()">Réinitialiser les filtres</button>
+            </div>
         </div>
 
         <table id="buyers-table">
@@ -219,59 +229,97 @@ HTML_TEMPLATE = """
             const typesSet = new Set();
             const locationsSet = new Set();
 
+            // Éclatement des listes de types et localisations (séparées par des virgules)
             rows.forEach(row => {
                 const typeVal = row.getAttribute("data-property-type");
+                if (typeVal) {
+                    typeVal.split(',').forEach(t => {
+                        const cleanT = t.trim();
+                        if (cleanT) typesSet.add(cleanT);
+                    });
+                }
+
                 const locVal = row.getAttribute("data-location");
-                if (typeVal) typesSet.add(typeVal.trim());
-                if (locVal) locationsSet.add(locVal.trim());
+                if (locVal) {
+                    locVal.split(',').forEach(l => {
+                        const cleanL = l.trim();
+                        if (cleanL) locationsSet.add(cleanL);
+                    });
+                }
             });
 
-            const typeSelect = document.getElementById("filter-type");
-            if (typeSelect) {
+            // Génération des cases à cocher pour les types de biens
+            const typesContainer = document.getElementById("types-checkboxes");
+            if (typesContainer) {
                 typesSet.forEach(val => {
-                    let opt = document.createElement("option");
-                    opt.value = val;
-                    opt.textContent = val;
-                    typeSelect.appendChild(opt);
+                    const label = document.createElement("label");
+                    label.className = "checkbox-item";
+                    
+                    const checkbox = document.createElement("input");
+                    checkbox.type = "checkbox";
+                    checkbox.name = "filter-type-cb";
+                    checkbox.value = val.toLowerCase();
+                    checkbox.onchange = applyFilters;
+
+                    label.appendChild(checkbox);
+                    label.appendChild(document.createTextNode(val));
+                    typesContainer.appendChild(label);
                 });
             }
 
-            const locSelect = document.getElementById("filter-location");
-            if (locSelect) {
+            // Génération des cases à cocher pour les localisations
+            const locContainer = document.getElementById("locations-checkboxes");
+            if (locContainer) {
                 locationsSet.forEach(val => {
-                    let opt = document.createElement("option");
-                    opt.value = val;
-                    opt.textContent = val;
-                    locSelect.appendChild(opt);
+                    const label = document.createElement("label");
+                    label.className = "checkbox-item";
+                    
+                    const checkbox = document.createElement("input");
+                    checkbox.type = "checkbox";
+                    checkbox.name = "filter-loc-cb";
+                    checkbox.value = val.toLowerCase();
+                    checkbox.onchange = applyFilters;
+
+                    label.appendChild(checkbox);
+                    label.appendChild(document.createTextNode(val));
+                    locContainer.appendChild(label);
                 });
             }
         });
 
         function applyFilters() {
-            const typeEl = document.getElementById("filter-type");
-            const locEl = document.getElementById("filter-location");
-            if (!typeEl || !locEl) return;
+            // Récupère tous les types cochés
+            const checkedTypes = Array.from(document.querySelectorAll('input[name="filter-type-cb"]:checked'))
+                                      .map(cb => cb.value);
 
-            const selectedType = typeEl.value.toLowerCase();
-            const selectedLoc = locEl.value.toLowerCase();
+            // Récupère toutes les localisations cochées
+            const checkedLocs = Array.from(document.querySelectorAll('input[name="filter-loc-cb"]:checked'))
+                                     .map(cb => cb.value);
+
             const rows = document.querySelectorAll("#buyers-table tbody tr");
 
             rows.forEach(row => {
                 const rowType = (row.getAttribute("data-property-type") || "").toLowerCase();
                 const rowLoc = (row.getAttribute("data-location") || "").toLowerCase();
 
-                const matchType = !selectedType || rowType.includes(selectedType);
-                const matchLoc = !selectedLoc || rowLoc.includes(selectedLoc);
+                // Si aucun type n'est coché, tout passe. Sinon, l'un des types cochés doit être présent.
+                const matchType = checkedTypes.length === 0 || checkedTypes.some(t => rowType.includes(t));
 
-                row.style.display = (matchType && matchLoc) ? "" : "none";
+                // Si aucune localisation n'est cochée, tout passe. Sinon, l'une des localisations cochées doit être présente.
+                const matchLoc = checkedLocs.length === 0 || checkedLocs.some(l => rowLoc.includes(l));
+
+                if (matchType && matchLoc) {
+                    row.style.display = "";
+                } else {
+                    row.style.display = "none";
+                }
             });
         }
 
         function resetFilters() {
-            const typeEl = document.getElementById("filter-type");
-            const locEl = document.getElementById("filter-location");
-            if (typeEl) typeEl.value = "";
-            if (locEl) locEl.value = "";
+            document.querySelectorAll('input[name="filter-type-cb"], input[name="filter-loc-cb"]').forEach(cb => {
+                cb.checked = false;
+            });
             applyFilters();
         }
 
