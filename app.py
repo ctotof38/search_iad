@@ -120,7 +120,7 @@ HTML_TEMPLATE = """
     {% endif %}
 
     {% if buyers_list %}
-        <h2>Résultats (11 premiers projets)</h2>
+        <h2>Résultats (Projets actifs)</h2>
         <table>
             <thead>
                 <tr>
@@ -140,36 +140,32 @@ HTML_TEMPLATE = """
             <tbody>
                 {% for buyer in buyers_list %}
                 <tr>
-                    <!-- Affichage de tous les prénoms alignés verticalement -->
                     <td>
                         {% for c in buyer.contacts %}
                             {{ c.first_name or '' }}<br>
                         {% endfor %}
                     </td>
-                    <!-- Affichage de tous les noms -->
                     <td>
                         {% for c in buyer.contacts %}
                             {{ c.last_name or '' }}<br>
                         {% endfor %}
                     </td>
-                    <!-- Affichage de tous les téléphones -->
                     <td>
                         {% for c in buyer.contacts %}
                             {{ c.phone_number or '' }}<br>
                         {% endfor %}
                     </td>
-                    <!-- Affichage de tous les emails -->
                     <td>
                         {% for c in buyer.contacts %}
                             {{ c.email or '' }}<br>
                         {% endfor %}
                     </td>
-                    <td>{{ buyer.property_types_str }}</td>
-                    <td>{{ buyer.locations_str }}</td>
-                    <td>{{ buyer.max_budget }}</td>
-                    <td>{{ buyer.min_area }}</td>
-                    <td>{{ buyer.min_number_of_bedrooms }}</td>
-                    <td>{{ buyer.min_number_of_rooms }}</td>
+                    <td>{{ buyer.property_types_str or '' }}</td>
+                    <td>{{ buyer.locations_str or '' }}</td>
+                    <td>{{ buyer.max_budget or '' }}</td>
+                    <td>{{ buyer.min_area or '' }}</td>
+                    <td>{{ buyer.min_number_of_bedrooms or '' }}</td>
+                    <td>{{ buyer.min_number_of_rooms or '' }}</td>
                     <td>{{ buyer.personal_notes or '' }}</td>
                 </tr>
                 {% endfor %}
@@ -208,10 +204,12 @@ def index():
                     project = projects[index]
                     buyer = Buyer(project)
                     
-                    # Récupération des détails globaux du projet
+                    # On ignore le projet s'il est terminé
+                    if str(buyer.status).strip().lower() == "terminated":
+                        continue
+                    
                     add_details(base_url, headers, buyer.real_estate_project_id, buyer)
                     
-                    # Récupération des infos pour chaque contact du projet
                     contacts_list = project.get("contacts", [])
                     for contact_summary in contacts_list:
                         pp_id = contact_summary.get("physicalPersonId")

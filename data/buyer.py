@@ -9,6 +9,7 @@ class Buyer:
     self.min_number_of_bedrooms = project.get("minNumberOfBedrooms", "")
     self.min_number_of_rooms = project.get("minNumberOfRooms", "")
     self.max_budget = project.get("maxBudget", "")
+    self.status = project.get("status", "")
     
     locations = project.get("locations", [])
     self.locations_str = (
