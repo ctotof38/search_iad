@@ -68,9 +68,8 @@ HTML_TEMPLATE = """
     <h1>Interface de consultation - Acquéreurs</h1>
     
     <form method="POST">
-        <label for="token"><strong>Token Bearer (requis, supporte les tokens longs >= 1600 caractères) :</strong></label><br><br>
-        <textarea name="token" id="token" required placeholder="Collez votre long token ici...">{{ token|default('') }}</textarea><br>
-        <button type="submit">Lancer les requêtes et afficher le tableau</button>
+        <label for="token"><strong>Token Playiad</strong></label><br><br>
+<textarea name="token" id="token" required placeholder="Collez votre token ici..." onfocus="this.value=''()">{{ token|default('') }}</textarea><br>        <button type="submit">Lancer les requêtes et afficher le tableau</button>
     </form>
 
     {% if error %}
@@ -117,6 +116,8 @@ HTML_TEMPLATE = """
 </body>
 </html>
 """
+
+        # <textarea name="token" id="token" required placeholder="Collez votre long token ici...">{{ token|default('') }}</textarea><br>
 
 @app.route("/", methods=["GET", "POST"])
 def index():
