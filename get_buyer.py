@@ -85,16 +85,7 @@ if __name__ == "__main__":
   # all projects
   # for project in projects:
 
-  # only some projects
-  for index in range(0,3):
-    project = projects[index]
-    buyer = Buyer(project)
-
-    add_contact(base_url, headers, buyer.physical_person_id, buyer)
-
-    add_details(base_url, headers, buyer.real_estate_project_id, buyer)
-
-    fieldnames = [
+  fieldnames = [
         "firstName",
         "lastName",
         "phoneNumber",
@@ -107,6 +98,18 @@ if __name__ == "__main__":
         "minNumberOfRooms",
         "personalNotes",
     ]
+  writer = csv.DictWriter(sys.stdout, fieldnames=fieldnames)
+  writer.writeheader()
+
+  # only some projects
+  for index in range(0,3):
+    project = projects[index]
+    buyer = Buyer(project)
+
+    add_contact(base_url, headers, buyer.physical_person_id, buyer)
+
+    add_details(base_url, headers, buyer.real_estate_project_id, buyer)
+
 
     row = {
         "firstName": buyer.first_name,
@@ -122,6 +125,4 @@ if __name__ == "__main__":
         "personalNotes": buyer.personal_notes,
     }
 
-    writer = csv.DictWriter(sys.stdout, fieldnames=fieldnames)
-    writer.writeheader()
     writer.writerow(row)
