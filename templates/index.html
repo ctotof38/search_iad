@@ -31,9 +31,9 @@
         /* Styles pour les panneaux de filtres */
         .filters-panel { background: #fff; padding: 15px 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); margin-bottom: 20px; display: flex; flex-direction: column; gap: 15px; }
         .filter-row { display: flex; gap: 20px; flex-wrap: wrap; }
-        .filter-group { display: flex; flex-direction: column; gap: 6px; flex: 1; min-width: 250px; }
+        .filter-group { display: flex; flex-direction: column; gap: 6px; flex: 1; min-width: 220px; }
         .filter-group label strong { color: #2c3e50; font-size: 14px; }
-        .filter-group input[type="number"] { padding: 6px 10px; border: 1px solid #ccc; border-radius: 4px; font-size: 13px; }
+        .filter-group input[type="number"], .filter-group select { padding: 6px 10px; border: 1px solid #ccc; border-radius: 4px; font-size: 13px; background: #fff; }
         .checkbox-list { display: flex; flex-wrap: wrap; gap: 15px; max-height: 120px; overflow-y: auto; padding: 8px; border: 1px solid #e0e0e0; border-radius: 4px; background: #fafafa; }
         .checkbox-item { display: flex; align-items: center; gap: 5px; font-size: 13px; cursor: pointer; }
         .filters-actions { display: flex; justify-content: flex-end; }
@@ -106,6 +106,13 @@
                     <label for="filter-min-area"><strong>Surface min</strong></label>
                     <input type="number" id="filter-min-area" placeholder="Ex: 80" oninput="applyFilters()">
                 </div>
+
+                <div class="filter-group">
+                    <label for="filter-min-rooms"><strong>Pièces min</strong></label>
+                    <select id="filter-min-rooms" onchange="applyFilters()">
+                        <option value="">-- Toutes --</option>
+                    </select>
+                </div>
             </div>
 
             <div class="filters-actions">
@@ -135,7 +142,8 @@
                     data-property-type="{{ buyer.property_types_str or '' }}"
                     data-location="{{ buyer.locations_str or '' }}"
                     data-max-budget="{{ buyer.max_budget if buyer.max_budget != '' else '' }}"
-                    data-min-area="{{ buyer.min_area if buyer.min_area != '' else '' }}">
+                    data-min-area="{{ buyer.min_area if buyer.min_area != '' else '' }}"
+                    data-min-rooms="{{ buyer.effective_min_rooms if buyer.effective_min_rooms != '' else '' }}">
                     <td>
                         {% for c in buyer.contacts %}
                             {{ c.first_name or '' }}<br>
@@ -177,6 +185,7 @@
             const rows = table.querySelectorAll("tbody tr");
             const typesSet = new Set();
             const locationsSet = new Set();
+            let maxRoomsVal = 0;
 
             rows.forEach(row => {
                 const typeVal = row.getAttribute("data-property-type");
@@ -194,8 +203,14 @@
                         if (cleanL) locationsSet.add(cleanL);
                     });
                 }
+
+                const roomsVal = parseInt(row.getAttribute("data-min-rooms"));
+                if (!isNaN(roomsVal) && roomsVal > maxRoomsVal) {
+                    maxRoomsVal = roomsVal;
+                }
             });
 
+            // Remplissage des cases à cocher Type de bien
             const typesContainer = document.getElementById("types-checkboxes");
             if (typesContainer) {
                 typesSet.forEach(val => {
@@ -214,6 +229,7 @@
                 });
             }
 
+            // Remplissage des cases à cocher Localisation
             const locContainer = document.getElementById("locations-checkboxes");
             if (locContainer) {
                 locationsSet.forEach(val => {
@@ -231,6 +247,17 @@
                     locContainer.appendChild(label);
                 });
             }
+
+            // Remplissage du select Pièces min (de 1 jusqu'à maxRoomsVal)
+            const roomsSelect = document.getElementById("filter-min-rooms");
+            if (roomsSelect && maxRoomsVal > 0) {
+                for (let i = 1; i <= maxRoomsVal; i++) {
+                    let opt = document.createElement("option");
+                    opt.value = i;
+                    opt.textContent = i + " ou plus";
+                    roomsSelect.appendChild(opt);
+                }
+            }
         });
 
         function applyFilters() {
@@ -246,6 +273,9 @@
             const minAreaInput = document.getElementById("filter-min-area").value;
             const minAreaLimit = minAreaInput !== "" ? parseFloat(minAreaInput) : null;
 
+            const minRoomsInput = document.getElementById("filter-min-rooms").value;
+            const minRoomsLimit = minRoomsInput !== "" ? parseInt(minRoomsInput) : null;
+
             const rows = document.querySelectorAll("#buyers-table tbody tr");
 
             rows.forEach(row => {
@@ -254,10 +284,15 @@
                 
                 const rowBudgetStr = row.getAttribute("data-max-budget");
                 const rowAreaStr = row.getAttribute("data-min-area");
+                const rowRoomsStr = row.getAttribute("data-min-rooms");
 
+                // Filtre Type
                 const matchType = checkedTypes.length === 0 || checkedTypes.some(t => rowType.includes(t));
+
+                // Filtre Localisation
                 const matchLoc = checkedLocs.length === 0 || checkedLocs.some(l => rowLoc.includes(l));
 
+                // Filtre Budget Max
                 let matchBudget = true;
                 if (maxBudgetLimit !== null) {
                     if (rowBudgetStr === "") {
@@ -268,6 +303,7 @@
                     }
                 }
 
+                // Filtre Surface Min
                 let matchArea = true;
                 if (minAreaLimit !== null) {
                     if (rowAreaStr !== "") {
@@ -276,7 +312,18 @@
                     }
                 }
 
-                if (matchType && matchLoc && matchBudget && matchArea) {
+                // Filtre Pièces Min (au moins la valeur choisie)
+                let matchRooms = true;
+                if (minRoomsLimit !== null) {
+                    if (rowRoomsStr === "") {
+                        matchRooms = false; // Exclu si non renseigné alors qu'un filtre de pièces est exigé
+                    } else {
+                        const rowRooms = parseInt(rowRoomsStr);
+                        matchRooms = !isNaN(rowRooms) && rowRooms >= minRoomsLimit;
+                    }
+                }
+
+                if (matchType && matchLoc && matchBudget && matchArea && matchRooms) {
                     row.style.display = "";
                 } else {
                     row.style.display = "none";
@@ -290,6 +337,7 @@
             });
             document.getElementById("filter-max-budget").value = "";
             document.getElementById("filter-min-area").value = "";
+            document.getElementById("filter-min-rooms").value = "";
             applyFilters();
         }
 

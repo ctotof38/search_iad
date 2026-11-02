@@ -1,4 +1,4 @@
-#!/usr/bin/env python
+#!/usr/init/env python
 # -*- coding: utf-8 -*-
 
 import os
@@ -14,7 +14,7 @@ app = Flask(__name__)
 
 base_url = os.getenv("BASE_URL")
 debug_mode = os.getenv("DEBUG_MODE", "false").lower() == "true"
-max_elem = int(os.getenv("MAX_ELEM", 11))  # Récupération de MAX_ELEM depuis le .env
+max_elem = int(os.getenv("MAX_ELEM", 11))
 
 def save_to_debug_file(endpoint_name, data):
     """Enregistre ou ajoute le résultat JSON dans un fichier unique sous /tmp si le debug est actif."""
@@ -79,7 +79,6 @@ def index():
             if not projects:
                 error = "Aucun projet trouvé."
             else:
-                # Si DEBUG_MODE est True, on limite à MAX_ELEM, sinon on parcourt toute la liste
                 projects_to_process = projects[:max_elem] if debug_mode else projects
 
                 for project in projects_to_process:
@@ -108,6 +107,23 @@ def index():
                         
                         buyer.add_contact_info(contact_summary, phone_number, email)
                     
+                    # Calcul de la valeur effective de "Pièce min" (pièce min ou chambre min + 1)
+                    try:
+                        r = int(buyer.min_number_of_rooms) if buyer.min_number_of_rooms != "" and buyer.min_number_of_rooms is not None else None
+                    except (ValueError, TypeError):
+                        r = None
+                    try:
+                        bd = int(buyer.min_number_of_bedrooms) if buyer.min_number_of_bedrooms != "" and buyer.min_number_of_bedrooms is not None else None
+                    except (ValueError, TypeError):
+                        bd = None
+                    
+                    if r is not None:
+                        buyer.effective_min_rooms = r
+                    elif bd is not None:
+                        buyer.effective_min_rooms = bd + 1
+                    else:
+                        buyer.effective_min_rooms = ""
+
                     buyers_list.append(buyer)
         except requests.exceptions.RequestException as e:
             error = f"Erreur lors de la communication avec l'API : {e}"
