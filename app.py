@@ -43,13 +43,51 @@ def save_to_debug_file(endpoint_name, data):
     with open(debug_file, "w", encoding="utf-8") as f:
         json.dump(all_data, f, ensure_ascii=False, indent=4)
 
-def get_buyers(base_url, headers, page=1, items=25):
-    projects_url = f"{base_url}/api/buyer_project/projects?archived=0&project_status=1&project_status=5&page={page}&itemsPerPage={items}"
-    response = requests.get(projects_url, headers=headers)
-    response.raise_for_status()
-    projects = response.json()
-    save_to_debug_file("projects_list", projects)
-    return projects
+def get_all_buyers(base_url, headers, items=25):
+    """
+    Récupère toutes les pages de projets en utilisant le format application/ld+json
+    et en parcourant les liens de pagination Hydra (hydra:member, hydra:next).
+    """
+    all_projects = []
+    # On force l'en-tête Accept à application/ld+json pour ce parcours paginé
+    ld_headers = headers.copy()
+    ld_headers["Accept"] = "application/ld+json"
+    
+    current_page = 1
+    
+    while True:
+        projects_url = f"{base_url}/api/buyer_project/projects?archived=0&project_status=1&project_status=5&page={current_page}&itemsPerPage={items}"
+        response = requests.get(projects_url, headers=ld_headers)
+        response.raise_for_status()
+        data = response.json()
+        
+        save_to_debug_file(f"projects_list_page_{current_page}", data)
+        
+        # Extraction des projets sous hydra:member
+        members = data.get("hydra:member", [])
+        if not members:
+            break
+            
+        all_projects.extend(members)
+        
+        # Gestion de la pagination via hydra:view
+        view = data.get("hydra:view")
+        next_page = None
+        
+        if view and "hydra:next" in view:
+            # Exemple de hydra:next : "/api/buyer_project/projects?archived=0&itemsPerPage=25&project_status=5&page=2"
+            next_url = view["hydra:next"]
+            # On peut extraire le paramètre page de l'URL ou incrémenter simplement
+            current_page += 1
+        else:
+            # S'il n'y a plus de page suivante, on arrête la boucle
+            break
+            
+        # Sécurité optionnelle si le mode debug limite le nombre d'éléments globaux
+        if debug_mode and len(all_projects) >= max_elem:
+            break
+            
+    return all_projects
 
 def add_details(base_url, headers, id, buyer: Buyer):
     detail_url = f"{base_url}/api/buyer_project/projects/{id}"
@@ -72,10 +110,12 @@ def index():
     if request.method == "POST":
         token = request.form.get("token", "").strip()
         include_terminated = 'include_terminated' in request.form
+        # Pour les détails ou appels unitaires, on garde le format de base ou adapté
         headers = {"Accept": "application/json", "Authorization": f"Bearer {token}"}
         
         try:
-            projects = get_buyers(base_url, headers)
+            # Récupération de tous les projets paginés via Hydra
+            projects = get_all_buyers(base_url, headers)
             if not projects:
                 error = "Aucun projet trouvé."
             else:
