@@ -114,8 +114,7 @@ def index():
         headers = {"Accept": "application/json", "Authorization": f"Bearer {token}"}
         
         try:
-            # Récupération de tous les projets paginés via Hydra
-            projects = get_all_buyers(base_url, headers)
+            projects = get_all_buyers(base_url, headers, 100)
             if not projects:
                 error = "Aucun projet trouvé."
             else:
@@ -178,4 +177,4 @@ def index():
     )
 
 if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=8000, debug=False)
+    app.run(host="0.0.0.0", port=8000, debug=True)

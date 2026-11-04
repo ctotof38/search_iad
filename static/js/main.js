@@ -1,0 +1,231 @@
+function toggleForm() {
+    const formBody = document.getElementById('form-body');
+    const toggleBtn = document.getElementById('toggle-btn');
+    
+    if (formBody.style.display === 'none') {
+        formBody.style.display = 'block';
+        toggleBtn.textContent = '▲ Replier';
+    } else {
+        formBody.style.display = 'none';
+        toggleBtn.textContent = '▼ Déplier';
+    }
+}
+
+function handlePaste(event) {
+    event.preventDefault();
+    const pastedText = (event.clipboardData || window.clipboardData).getData('text');
+    const cleanText = pastedText.replace(/[\r\n]+/g, '').trim();
+    
+    const textarea = event.target;
+    textarea.value = cleanText;
+    
+    textarea.selectionStart = 0;
+    textarea.selectionEnd = 0;
+    textarea.scrollLeft = 0;
+}
+
+function handleKeyDown(event) {
+    if (event.key === 'Enter') {
+        event.preventDefault();
+        const form = document.getElementById('search-form');
+        if (form.requestSubmit) {
+            form.requestSubmit();
+        } else {
+            form.submit();
+        }
+    }
+}
+
+function updateRowsCount() {
+    const rows = document.querySelectorAll("#buyers-table tbody tr");
+    let visibleCount = 0;
+    rows.forEach(row => {
+        if (row.style.display !== "none") {
+            visibleCount++;
+        }
+    });
+    const countSpan = document.getElementById("buyers-count");
+    if (countSpan) {
+        countSpan.textContent = visibleCount;
+    }
+}
+
+document.addEventListener("DOMContentLoaded", function() {
+    const table = document.getElementById("buyers-table");
+    
+    // Si le tableau de résultats existe, replier automatiquement le panneau par défaut
+    if (table) {
+        toggleForm();
+    } else {
+        return;
+    }
+
+    const rows = table.querySelectorAll("tbody tr");
+    const typesSet = new Set();
+    const locationsSet = new Set();
+    let maxRoomsVal = 0;
+
+    rows.forEach(row => {
+        const typeVal = row.getAttribute("data-property-type");
+        if (typeVal) {
+            typeVal.split(',').forEach(t => {
+                const cleanT = t.trim();
+                if (cleanT) typesSet.add(cleanT);
+            });
+        }
+
+        const locVal = row.getAttribute("data-location");
+        if (locVal) {
+            locVal.split(',').forEach(l => {
+                const cleanL = l.trim();
+                if (cleanL) locationsSet.add(cleanL);
+            });
+        }
+
+        const roomsVal = parseInt(row.getAttribute("data-min-rooms"));
+        if (!isNaN(roomsVal) && roomsVal > maxRoomsVal) {
+            maxRoomsVal = roomsVal;
+        }
+    });
+
+    const typesContainer = document.getElementById("types-checkboxes");
+    if (typesContainer) {
+        typesSet.forEach(val => {
+            const label = document.createElement("label");
+            label.className = "checkbox-item";
+            
+            const checkbox = document.createElement("input");
+            checkbox.type = "checkbox";
+            checkbox.name = "filter-type-cb";
+            checkbox.value = val.toLowerCase();
+            checkbox.onchange = applyFilters;
+
+            label.appendChild(checkbox);
+            label.appendChild(document.createTextNode(val));
+            typesContainer.appendChild(label);
+        });
+    }
+
+    const locContainer = document.getElementById("locations-checkboxes");
+    if (locContainer) {
+        locationsSet.forEach(val => {
+            const label = document.createElement("label");
+            label.className = "checkbox-item";
+            
+            const checkbox = document.createElement("input");
+            checkbox.type = "checkbox";
+            checkbox.name = "filter-loc-cb";
+            checkbox.value = val.toLowerCase();
+            checkbox.onchange = applyFilters;
+
+            label.appendChild(checkbox);
+            label.appendChild(document.createTextNode(val));
+            locContainer.appendChild(label);
+        });
+    }
+
+    const roomsSelect = document.getElementById("filter-min-rooms");
+    if (roomsSelect && maxRoomsVal > 0) {
+        for (let i = 1; i <= maxRoomsVal; i++) {
+            let opt = document.createElement("option");
+            opt.value = i;
+            opt.textContent = i + " ou plus";
+            roomsSelect.appendChild(opt);
+        }
+    }
+
+    // Mettre à jour le nombre d'acquéreurs affichés au chargement
+    updateRowsCount();
+});
+
+function applyFilters() {
+    const checkedTypes = Array.from(document.querySelectorAll('input[name="filter-type-cb"]:checked'))
+                              .map(cb => cb.value);
+
+    const checkedLocs = Array.from(document.querySelectorAll('input[name="filter-loc-cb"]:checked'))
+                             .map(cb => cb.value);
+
+    const maxBudgetInput = document.getElementById("filter-max-budget").value;
+    const maxBudgetLimit = maxBudgetInput !== "" ? parseFloat(maxBudgetInput) : null;
+
+    const minAreaInput = document.getElementById("filter-min-area").value;
+    const minAreaLimit = minAreaInput !== "" ? parseFloat(minAreaInput) : null;
+
+    const minRoomsInput = document.getElementById("filter-min-rooms").value;
+    const minRoomsLimit = minRoomsInput !== "" ? parseInt(minRoomsInput) : null;
+
+    const rows = document.querySelectorAll("#buyers-table tbody tr");
+
+    rows.forEach(row => {
+        const rowType = (row.getAttribute("data-property-type") || "").toLowerCase();
+        const rowLoc = (row.getAttribute("data-location") || "").toLowerCase();
+        
+        const rowBudgetStr = row.getAttribute("data-max-budget");
+        const rowAreaStr = row.getAttribute("data-min-area");
+        const rowRoomsStr = row.getAttribute("data-min-rooms");
+
+        const matchType = checkedTypes.length === 0 || checkedTypes.some(t => rowType.includes(t));
+        const matchLoc = checkedLocs.length === 0 || checkedLocs.some(l => rowLoc.includes(l));
+
+        let matchBudget = true;
+        if (maxBudgetLimit !== null) {
+            if (rowBudgetStr === "") {
+                matchBudget = false;
+            } else {
+                const rowBudget = parseFloat(rowBudgetStr);
+                matchBudget = !isNaN(rowBudget) && rowBudget <= maxBudgetLimit;
+            }
+        }
+
+        let matchArea = true;
+        if (minAreaLimit !== null) {
+            if (rowAreaStr !== "") {
+                const rowArea = parseFloat(rowAreaStr);
+                matchArea = isNaN(rowArea) || rowArea >= minAreaLimit;
+            }
+        }
+
+        let matchRooms = true;
+        if (minRoomsLimit !== null) {
+            if (rowRoomsStr === "") {
+                matchRooms = false;
+            } else {
+                const rowRooms = parseInt(rowRoomsStr);
+                matchRooms = !isNaN(rowRooms) && rowRooms >= minRoomsLimit;
+            }
+        }
+
+        if (matchType && matchLoc && matchBudget && matchArea && matchRooms) {
+            row.style.display = "";
+        } else {
+            row.style.display = "none";
+        }
+    });
+
+    // Actualiser le nombre de lignes affichées
+    updateRowsCount();
+}
+
+function resetFilters() {
+    document.querySelectorAll('input[name="filter-type-cb"], input[name="filter-loc-cb"]').forEach(cb => {
+        cb.checked = false;
+    });
+    document.getElementById("filter-max-budget").value = "";
+    document.getElementById("filter-min-area").value = "";
+    document.getElementById("filter-min-rooms").value = "";
+    applyFilters();
+}
+
+function showLoading(event) {
+    event.preventDefault();
+    
+    const formEl = document.getElementById('search-form');
+    if (formEl) formEl.style.display = 'none';
+
+    const loadingEl = document.getElementById('loading');
+    if (loadingEl) loadingEl.style.display = 'block';
+    
+    setTimeout(function() {
+        event.target.submit();
+    }, 100);
+}
