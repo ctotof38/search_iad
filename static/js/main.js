@@ -53,7 +53,6 @@ function updateRowsCount() {
 document.addEventListener("DOMContentLoaded", function() {
     const table = document.getElementById("buyers-table");
     
-    // Si le tableau de résultats existe, replier automatiquement le panneau par défaut
     if (table) {
         toggleForm();
     } else {
@@ -134,7 +133,7 @@ document.addEventListener("DOMContentLoaded", function() {
         }
     }
 
-    // Mettre à jour le nombre d'acquéreurs affichés au chargement
+    // Update the number of buyers displayed when the page loads
     updateRowsCount();
 });
 
@@ -202,7 +201,7 @@ function applyFilters() {
         }
     });
 
-    // Actualiser le nombre de lignes affichées
+    // Refresh the number of lines displayed
     updateRowsCount();
 }
 

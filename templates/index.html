@@ -14,13 +14,12 @@
     {% endif %}
     
     <form id="search-form" method="POST" onsubmit="showLoading(event)">
-        <!-- En-tête cliquable pour replier / déplier -->
+        <!-- Clickable header to collapse/expand -->
         <div class="form-header" onclick="toggleForm()">
             <label><strong>Paramètres de recherche & Token Playiad</strong></label>
             <button type="button" id="toggle-btn" class="toggle-icon-btn">▲ Replier</button>
         </div>
 
-        <!-- Corps du formulaire -->
         <div id="form-body" style="margin-top: 15px;">
             <br>
             <textarea name="token" id="token" required placeholder="Collez votre token ici..." 
@@ -38,7 +37,7 @@
 
     <div id="loading">
         <div class="spinner"></div>
-        <p><strong>Veuillez patienter, mini 1 minute si plus de 80 clients...</strong></p>
+        <p><strong>Soyez patient, 1 minute minimum si plus de 80 clients...</strong></p>
     </div>
 
     {% if error %}
@@ -48,7 +47,7 @@
     {% if buyers_list %}
         <h2>Résultats</h2>
 
-        <!-- Compteur dynamique d'acquéreurs -->
+        <!-- Dynamic Buyer Counter -->
         <p style="margin-bottom: 15px; font-size: 1.1em;">
             <strong>Nombre d'acquéreurs affichés : <span id="buyers-count">0</span></strong>
         </p>
@@ -147,7 +146,6 @@
         </table>
     {% endif %}
 
-    <!-- Inclusion du fichier JavaScript externe -->
     <script src="{{ url_for('static', filename='js/main.js') }}"></script>
 </body>
 </html>

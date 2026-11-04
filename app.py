@@ -17,7 +17,7 @@ debug_mode = os.getenv("DEBUG_MODE", "false").lower() == "true"
 max_elem = int(os.getenv("MAX_ELEM", 11))
 
 def save_to_debug_file(endpoint_name, data):
-    """Enregistre ou ajoute le résultat JSON dans un fichier unique sous /tmp si le debug est actif."""
+    """Saves or adds the JSON result to a single file in /tmp if debugging is enabled."""
     if not debug_mode:
         return
     
@@ -45,8 +45,8 @@ def save_to_debug_file(endpoint_name, data):
 
 def get_all_buyers(base_url, headers, items=25):
     """
-    Récupère toutes les pages de projets en utilisant le format application/ld+json
-    et en parcourant les liens de pagination Hydra (hydra:member, hydra:next).
+    Retrieves all project pages using the application/ld+json format
+    and by traversing the Hydra pagination links (hydra:member, hydra:next).
     """
     all_projects = []
     # On force l'en-tête Accept à application/ld+json pour ce parcours paginé
@@ -63,27 +63,24 @@ def get_all_buyers(base_url, headers, items=25):
         
         save_to_debug_file(f"projects_list_page_{current_page}", data)
         
-        # Extraction des projets sous hydra:member
+        # Extract projetcs under hydra:member
         members = data.get("hydra:member", [])
         if not members:
             break
             
         all_projects.extend(members)
         
-        # Gestion de la pagination via hydra:view
+        # Pagination Management via hydra:view
         view = data.get("hydra:view")
         next_page = None
         
         if view and "hydra:next" in view:
-            # Exemple de hydra:next : "/api/buyer_project/projects?archived=0&itemsPerPage=25&project_status=5&page=2"
+            # Example: hydra:next : "/api/buyer_project/projects?archived=0&itemsPerPage=25&project_status=5&page=2"
             next_url = view["hydra:next"]
-            # On peut extraire le paramètre page de l'URL ou incrémenter simplement
             current_page += 1
         else:
-            # S'il n'y a plus de page suivante, on arrête la boucle
             break
             
-        # Sécurité optionnelle si le mode debug limite le nombre d'éléments globaux
         if debug_mode and len(all_projects) >= max_elem:
             break
             
@@ -110,7 +107,6 @@ def index():
     if request.method == "POST":
         token = request.form.get("token", "").strip()
         include_terminated = 'include_terminated' in request.form
-        # Pour les détails ou appels unitaires, on garde le format de base ou adapté
         headers = {"Accept": "application/json", "Authorization": f"Bearer {token}"}
         
         try:
