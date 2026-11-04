@@ -43,8 +43,8 @@ def save_to_debug_file(endpoint_name, data):
     with open(debug_file, "w", encoding="utf-8") as f:
         json.dump(all_data, f, ensure_ascii=False, indent=4)
 
-def get_buyers(base_url, headers):
-    projects_url = f"{base_url}/api/buyer_project/projects?archived=0&project_status=1&project_status=5"
+def get_buyers(base_url, headers, page=1, items=25):
+    projects_url = f"{base_url}/api/buyer_project/projects?archived=0&project_status=1&project_status=5&page={page}&itemsPerPage={items}"
     response = requests.get(projects_url, headers=headers)
     response.raise_for_status()
     projects = response.json()
