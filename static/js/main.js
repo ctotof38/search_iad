@@ -169,10 +169,10 @@ function applyFilters() {
         let matchBudget = true;
         if (maxBudgetLimit !== null) {
             if (rowBudgetStr === "") {
-                matchBudget = false;
+                matchBudget = true;
             } else {
                 const rowBudget = parseFloat(rowBudgetStr);
-                matchBudget = !isNaN(rowBudget) && rowBudget <= maxBudgetLimit;
+                matchBudget = !isNaN(rowBudget) && rowBudget >= maxBudgetLimit;
             }
         }
 
