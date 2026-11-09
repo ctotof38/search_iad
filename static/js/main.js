@@ -107,7 +107,7 @@ document.addEventListener("DOMContentLoaded", function() {
 
     const locContainer = document.getElementById("locations-checkboxes");
     if (locContainer) {
-        locationsSet.forEach(val => {
+        Array.from(locationsSet).sort((a, b) => a.localeCompare(b, 'fr', { sensitivity: 'base' })).forEach(val => {
             const label = document.createElement("label");
             label.className = "checkbox-item";
             
