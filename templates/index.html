@@ -14,15 +14,46 @@
     {% endif %}
     
     <form id="search-form" method="POST" onsubmit="showLoading(event)">
-        <!-- Clickable header to collapse/expand -->
         <div class="form-header" onclick="toggleForm()">
-            <label><strong>Paramètres de recherche & Token Playiad</strong></label>
+            <label>Gestion des clients</label>
             <button type="button" id="toggle-btn" class="toggle-icon-btn">▲ Replier</button>
         </div>
 
         <div id="form-body" style="margin-top: 15px;">
+            Cliquer sur l'icone d'extension pour copier la clé de Playiad
             <br>
-            <textarea name="token" id="token" required placeholder="Collez votre token ici..." 
+            <br>
+            <img src="{{ url_for('static', filename='images/icon_iad.png') }}" alt="Comment copier la clé">
+            <br>
+            <br>
+            <div class="form-header"><label>Vous devez être connecté, et avoir fait au moins une recherche dans Playiad.</label></div>
+            <br>
+            <table style="width: 60%; margin: 0 auto; border-collapse: collapse; border: none; background-color: #ffffff !important;">
+                <tbody>
+                    <tr>
+                        <td style="border: none; padding: 8px; width: 50%; text-align: center; background-color: #ffffff !important;">
+                            Message si la clé n'est pas encore disponible
+                        </td>
+                        <td style="border: none; padding: 8px; width: 50%; text-align: center; background-color: #ffffff !important;">
+                            Clé prête à être copiée
+                        </td>
+                    </tr>
+                    <tr>
+                        <td style="border: none; padding: 8px; width: 50%; text-align: center; background-color: #ffffff !important;">
+                            <img src="{{ url_for('static', filename='images/no_key.png') }}"
+                                alt="Explication 1"
+                                style="max-width: 100%; height: auto; display: block; margin: 0 auto; background-color: #ffffff;">
+                        </td>
+                        <td style="border: none; padding: 8px; width: 50%; text-align: center; background-color: #ffffff !important;">
+                            <img src="{{ url_for('static', filename='images/key_found.png') }}"
+                                alt="Explication 2"
+                                style="max-width: 100%; height: auto; display: block; margin: 0 auto; background-color: #ffffff;">
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+            <br>
+            <textarea name="token" id="token" required placeholder="Collez la clé ici..." 
                     onfocus="this.value=''"
                     onpaste="handlePaste(event)" 
                     onkeydown="handleKeyDown(event)">{{ token|default('') }}</textarea>        
