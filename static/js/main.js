@@ -123,16 +123,6 @@ document.addEventListener("DOMContentLoaded", function() {
         });
     }
 
-    // const roomsSelect = document.getElementById("filter-min-rooms");
-    // if (roomsSelect && maxRoomsVal > 0) {
-    //     for (let i = 1; i <= maxRoomsVal; i++) {
-    //         let opt = document.createElement("option");
-    //         opt.value = i;
-    //         opt.textContent = i + " ou plus";
-    //         roomsSelect.appendChild(opt);
-    //     }
-    // }
-
     const roomsSelect = document.getElementById("filter-min-rooms");
     if (roomsSelect) {
         for (let i = 1; i <= 10; i++) {
@@ -194,16 +184,6 @@ function applyFilters() {
                 matchArea = !isNaN(rowArea) && rowArea <= minAreaLimit;
             }
         }
-
-        // let matchRooms = true;
-        // if (minRoomsLimit !== null) {
-        //     if (rowRoomsStr === "") {
-        //         matchRooms = false;
-        //     } else {
-        //         const rowRooms = parseInt(rowRoomsStr);
-        //         matchRooms = !isNaN(rowRooms) && rowRooms >= minRoomsLimit;
-        //     }
-        // }
 
         let matchRooms = true;
         if (minRoomsLimit !== null) {
