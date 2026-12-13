@@ -162,6 +162,7 @@ def index():
     error = None
     token = ""
     include_terminated = False
+    auto_search = False
 
     if request.method == "POST":
         token = request.form.get("token", "").strip()
@@ -173,7 +174,7 @@ def index():
         if query_token:
             token = query_token
             include_terminated = request.args.get("include_terminated", "").lower() in ("1", "true", "on")
-            buyers_list, error = fetch_buyers_for_token(token, include_terminated)
+            auto_search = True
 
     return render_template(
         "index.html",
@@ -181,7 +182,8 @@ def index():
         error=error,
         token=token,
         include_terminated=include_terminated,
-        debug_active=debug_mode
+        debug_active=debug_mode,
+        auto_search=auto_search
     )
 
 

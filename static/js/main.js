@@ -1,8 +1,19 @@
+function syncToggleButton() {
+    const formBody = document.getElementById('form-body');
+    const toggleBtn = document.getElementById('toggle-btn');
+    if (!formBody || !toggleBtn) return;
+
+    const isHidden = window.getComputedStyle(formBody).display === 'none';
+    toggleBtn.textContent = isHidden ? '▼ Déplier' : '▲ Replier';
+}
+
 function toggleForm() {
     const formBody = document.getElementById('form-body');
     const toggleBtn = document.getElementById('toggle-btn');
-    
-    if (formBody.style.display === 'none') {
+    if (!formBody || !toggleBtn) return;
+
+    const isHidden = window.getComputedStyle(formBody).display === 'none';
+    if (isHidden) {
         formBody.style.display = 'block';
         toggleBtn.textContent = '▲ Replier';
     } else {
@@ -15,10 +26,10 @@ function handlePaste(event) {
     event.preventDefault();
     const pastedText = (event.clipboardData || window.clipboardData).getData('text');
     const cleanText = pastedText.replace(/[\r\n]+/g, '').trim();
-    
+
     const textarea = event.target;
     textarea.value = cleanText;
-    
+
     textarea.selectionStart = 0;
     textarea.selectionEnd = 0;
     textarea.scrollLeft = 0;
@@ -40,7 +51,7 @@ function updateRowsCount() {
     const rows = document.querySelectorAll("#buyers-table tbody tr");
     let visibleCount = 0;
     rows.forEach(row => {
-        if (row.style.display !== "none") {
+        if (window.getComputedStyle(row).display !== "none") {
             visibleCount++;
         }
     });
@@ -51,18 +62,33 @@ function updateRowsCount() {
 }
 
 document.addEventListener("DOMContentLoaded", function() {
+    syncToggleButton();
+
+    const autoSearch = document.body.getAttribute("data-auto-search") === "true";
+    const form = document.getElementById("search-form");
+
+    if (autoSearch && form) {
+        form.style.display = 'none';
+        const loadingEl = document.getElementById('loading');
+        if (loadingEl) loadingEl.style.display = 'block';
+        return;
+    }
+
     const table = document.getElementById("buyers-table");
-    
-    if (table) {
+    if (!table) {
+        return;
+    }
+
+    const formBody = document.getElementById('form-body');
+    if (formBody && window.getComputedStyle(formBody).display !== 'none') {
         toggleForm();
     } else {
-        return;
+        syncToggleButton();
     }
 
     const rows = table.querySelectorAll("tbody tr");
     const typesSet = new Set();
     const locationsSet = new Set();
-    let maxRoomsVal = 0;
 
     rows.forEach(row => {
         const typeVal = row.getAttribute("data-property-type");
@@ -80,19 +106,14 @@ document.addEventListener("DOMContentLoaded", function() {
                 if (cleanL) locationsSet.add(cleanL);
             });
         }
-
-        const roomsVal = parseInt(row.getAttribute("data-min-rooms"));
-        if (!isNaN(roomsVal) && roomsVal > maxRoomsVal) {
-            maxRoomsVal = roomsVal;
-        }
     });
 
     const typesContainer = document.getElementById("types-checkboxes");
     if (typesContainer) {
-        typesSet.forEach(val => {
+        Array.from(typesSet).sort((a, b) => a.localeCompare(b, 'fr', { sensitivity: 'base' })).forEach(val => {
             const label = document.createElement("label");
             label.className = "checkbox-item";
-            
+
             const checkbox = document.createElement("input");
             checkbox.type = "checkbox";
             checkbox.name = "filter-type-cb";
@@ -110,7 +131,7 @@ document.addEventListener("DOMContentLoaded", function() {
         Array.from(locationsSet).sort((a, b) => a.localeCompare(b, 'fr', { sensitivity: 'base' })).forEach(val => {
             const label = document.createElement("label");
             label.className = "checkbox-item";
-            
+
             const checkbox = document.createElement("input");
             checkbox.type = "checkbox";
             checkbox.name = "filter-loc-cb";
@@ -124,7 +145,7 @@ document.addEventListener("DOMContentLoaded", function() {
     }
 
     const roomsSelect = document.getElementById("filter-min-rooms");
-    if (roomsSelect) {
+    if (roomsSelect && roomsSelect.options.length <= 1) {
         for (let i = 1; i <= 10; i++) {
             const opt = document.createElement("option");
             opt.value = i;
@@ -150,14 +171,14 @@ function applyFilters() {
     const minAreaLimit = minAreaInput !== "" ? parseFloat(minAreaInput) : null;
 
     const minRoomsInput = document.getElementById("filter-min-rooms").value;
-    const minRoomsLimit = minRoomsInput !== "" ? parseInt(minRoomsInput) : null;
+    const minRoomsLimit = minRoomsInput !== "" ? parseInt(minRoomsInput, 10) : null;
 
     const rows = document.querySelectorAll("#buyers-table tbody tr");
 
     rows.forEach(row => {
         const rowType = (row.getAttribute("data-property-type") || "").toLowerCase();
         const rowLoc = (row.getAttribute("data-location") || "").toLowerCase();
-        
+
         const rowBudgetStr = row.getAttribute("data-max-budget");
         const rowAreaStr = row.getAttribute("data-min-area");
         const rowRoomsStr = row.getAttribute("data-min-rooms");
@@ -202,7 +223,6 @@ function applyFilters() {
         }
     });
 
-    // Refresh the number of lines displayed
     updateRowsCount();
 }
 
@@ -218,14 +238,16 @@ function resetFilters() {
 
 function showLoading(event) {
     event.preventDefault();
-    
+
     const formEl = document.getElementById('search-form');
     if (formEl) formEl.style.display = 'none';
 
     const loadingEl = document.getElementById('loading');
     if (loadingEl) loadingEl.style.display = 'block';
-    
+
     setTimeout(function() {
-        event.target.submit();
+        if (formEl) {
+            HTMLFormElement.prototype.submit.call(formEl);
+        }
     }, 100);
 }

@@ -6,7 +6,7 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
     <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='iadtof.svg') }}">
 </head>
-<body>
+<body data-auto-search="{{ 'true' if auto_search else 'false' }}">
     <h1>Liste des acquéreurs</h1>
     
     {% if debug_active %}
@@ -19,7 +19,7 @@
             <button type="button" id="toggle-btn" class="toggle-icon-btn">▲ Replier</button>
         </div>
 
-        <div id="form-body" style="margin-top: 15px;">
+        <div id="form-body" style="margin-top: 15px;{% if buyers_list %} display: none;{% endif %}">
             Cliquer sur l'icone d'extension pour copier la clé de Playiad
             <br>
             <br>
@@ -66,17 +66,10 @@
         </div>
     </form>
 
-    {% if token and not buyers_list and not error %}
-        <div id="loading" style="display: block;">
-            <div class="spinner"></div>
-            <p><strong>Soyez patient, 1 minute minimum si plus de 80 clients...</strong></p>
-        </div>
-    {% else %}
-        <div id="loading">
-            <div class="spinner"></div>
-            <p><strong>Soyez patient, 1 minute minimum si plus de 80 clients...</strong></p>
-        </div>
-    {% endif %}
+    <div id="loading">
+        <div class="spinner"></div>
+        <p><strong>Soyez patient, 1 minute minimum si plus de 80 clients...</strong></p>
+    </div>
 
     {% if error %}
         <div class="error"><strong>Erreur :</strong> {{ error }}</div>
@@ -185,5 +178,31 @@
     {% endif %}
 
     <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+    {% if auto_search and token %}
+    <script>
+        document.addEventListener("DOMContentLoaded", function () {
+            const formEl = document.getElementById("search-form");
+            const loadingEl = document.getElementById("loading");
+            const tokenEl = document.getElementById("token");
+
+            if (tokenEl && !tokenEl.value.trim()) {
+                tokenEl.value = {{ token|tojson }};
+            }
+            if (formEl) {
+                formEl.style.display = "none";
+            }
+            if (loadingEl) {
+                loadingEl.style.display = "block";
+            }
+
+            setTimeout(function () {
+                if (formEl) {
+                    HTMLFormElement.prototype.submit.call(formEl);
+                }
+            }, 150);
+        });
+    </script>
+    {% endif %}
+</body>    
 </body>
 </html>
