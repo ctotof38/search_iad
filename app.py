@@ -16,32 +16,34 @@ base_url = os.getenv("BASE_URL")
 debug_mode = os.getenv("DEBUG_MODE", "false").lower() == "true"
 max_elem = int(os.getenv("MAX_ELEM", 11))
 
+
 def save_to_debug_file(endpoint_name, data):
     """Saves or adds the JSON result to a single file in /tmp if debugging is enabled."""
     if not debug_mode:
         return
-    
+
     debug_file = "/tmp/api_debug_responses.json"
     all_data = {}
-    
+
     if os.path.exists(debug_file):
         try:
             with open(debug_file, "r", encoding="utf-8") as f:
                 all_data = json.load(f)
         except Exception:
             all_data = {}
-            
+
     timestamp = datetime.now().isoformat()
     if endpoint_name not in all_data:
         all_data[endpoint_name] = []
-        
+
     all_data[endpoint_name].append({
         "timestamp": timestamp,
         "response_data": data
     })
-    
+
     with open(debug_file, "w", encoding="utf-8") as f:
         json.dump(all_data, f, ensure_ascii=False, indent=4)
+
 
 def get_all_buyers(base_url, headers, items=25):
     """
@@ -49,42 +51,36 @@ def get_all_buyers(base_url, headers, items=25):
     and by traversing the Hydra pagination links (hydra:member, hydra:next).
     """
     all_projects = []
-    # On force l'en-tête Accept à application/ld+json pour ce parcours paginé
     ld_headers = headers.copy()
     ld_headers["Accept"] = "application/ld+json"
-    
+
     current_page = 1
-    
+
     while True:
         projects_url = f"{base_url}/api/buyer_project/projects?archived=0&project_status=1&project_status=5&page={current_page}&itemsPerPage={items}"
         response = requests.get(projects_url, headers=ld_headers)
         response.raise_for_status()
         data = response.json()
-        
+
         save_to_debug_file(f"projects_list_page_{current_page}", data)
-        
-        # Extract projetcs under hydra:member
+
         members = data.get("hydra:member", [])
         if not members:
             break
-            
+
         all_projects.extend(members)
-        
-        # Pagination Management via hydra:view
+
         view = data.get("hydra:view")
-        next_page = None
-        
         if view and "hydra:next" in view:
-            # Example: hydra:next : "/api/buyer_project/projects?archived=0&itemsPerPage=25&project_status=5&page=2"
-            next_url = view["hydra:next"]
             current_page += 1
         else:
             break
-            
+
         if debug_mode and len(all_projects) >= max_elem:
             break
-            
+
     return all_projects
+
 
 def add_details(base_url, headers, id, buyer: Buyer):
     detail_url = f"{base_url}/api/buyer_project/projects/{id}"
@@ -97,6 +93,69 @@ def add_details(base_url, headers, id, buyer: Buyer):
     except requests.exceptions.RequestException:
         pass
 
+
+def fetch_buyers_for_token(token, include_terminated):
+    buyers_list = []
+    error = None
+    headers = {"Accept": "application/json", "Authorization": f"Bearer {token}"}
+
+    try:
+        projects = get_all_buyers(base_url, headers, 100)
+        if not projects:
+            error = "Aucun projet trouvé."
+        else:
+            projects_to_process = projects[:max_elem] if debug_mode else projects
+
+            for project in projects_to_process:
+                buyer = Buyer(project)
+
+                if not include_terminated and str(buyer.status).strip().lower() == "terminated":
+                    continue
+
+                add_details(base_url, headers, buyer.real_estate_project_id, buyer)
+
+                contacts_list = project.get("contacts", [])
+                for contact_summary in contacts_list:
+                    pp_id = contact_summary.get("physicalPersonId")
+                    phone_number, email = None, None
+                    if pp_id:
+                        contact_url = f"{base_url}/api/contact/contacts/{pp_id}"
+                        try:
+                            contact_resp = requests.get(contact_url, headers=headers)
+                            if contact_resp.status_code == 200:
+                                contact_data = contact_resp.json()
+                                phone_number = contact_data.get("phoneNumber")
+                                email = contact_data.get("email")
+                                save_to_debug_file("contact_detail", contact_data)
+                        except requests.exceptions.RequestException:
+                            pass
+
+                    buyer.add_contact_info(contact_summary, phone_number, email)
+
+                # Calculating the actual value of “Min Room” (min room or min bedroom + 1)
+                try:
+                    r = int(buyer.min_number_of_rooms) if buyer.min_number_of_rooms != "" and buyer.min_number_of_rooms is not None else None
+                except (ValueError, TypeError):
+                    r = None
+                try:
+                    bd = int(buyer.min_number_of_bedrooms) if buyer.min_number_of_bedrooms != "" and buyer.min_number_of_bedrooms is not None else None
+                except (ValueError, TypeError):
+                    bd = None
+
+                if r is not None:
+                    buyer.effective_min_rooms = r
+                elif bd is not None:
+                    buyer.effective_min_rooms = bd + 1
+                else:
+                    buyer.effective_min_rooms = ""
+
+                buyers_list.append(buyer)
+    except requests.exceptions.RequestException as e:
+        error = f"Erreur lors de la communication avec l'API : {e}"
+
+    return buyers_list, error
+
+
 @app.route("/", methods=["GET", "POST"])
 def index():
     buyers_list = []
@@ -106,71 +165,25 @@ def index():
 
     if request.method == "POST":
         token = request.form.get("token", "").strip()
-        include_terminated = 'include_terminated' in request.form
-        headers = {"Accept": "application/json", "Authorization": f"Bearer {token}"}
-        
-        try:
-            projects = get_all_buyers(base_url, headers, 100)
-            if not projects:
-                error = "Aucun projet trouvé."
-            else:
-                projects_to_process = projects[:max_elem] if debug_mode else projects
-
-                for project in projects_to_process:
-                    buyer = Buyer(project)
-                    
-                    if not include_terminated and str(buyer.status).strip().lower() == "terminated":
-                        continue
-                    
-                    add_details(base_url, headers, buyer.real_estate_project_id, buyer)
-                    
-                    contacts_list = project.get("contacts", [])
-                    for contact_summary in contacts_list:
-                        pp_id = contact_summary.get("physicalPersonId")
-                        phone_number, email = None, None
-                        if pp_id:
-                            contact_url = f"{base_url}/api/contact/contacts/{pp_id}"
-                            try:
-                                contact_resp = requests.get(contact_url, headers=headers)
-                                if contact_resp.status_code == 200:
-                                    contact_data = contact_resp.json()
-                                    phone_number = contact_data.get("phoneNumber")
-                                    email = contact_data.get("email")
-                                    save_to_debug_file("contact_detail", contact_data)
-                            except requests.exceptions.RequestException:
-                                pass
-                        
-                        buyer.add_contact_info(contact_summary, phone_number, email)
-                    
-                    # Calculating the actual value of “Min Room” (min room or min bedroom + 1)
-                    try:
-                        r = int(buyer.min_number_of_rooms) if buyer.min_number_of_rooms != "" and buyer.min_number_of_rooms is not None else None
-                    except (ValueError, TypeError):
-                        r = None
-                    try:
-                        bd = int(buyer.min_number_of_bedrooms) if buyer.min_number_of_bedrooms != "" and buyer.min_number_of_bedrooms is not None else None
-                    except (ValueError, TypeError):
-                        bd = None
-                    
-                    if r is not None:
-                        buyer.effective_min_rooms = r
-                    elif bd is not None:
-                        buyer.effective_min_rooms = bd + 1
-                    else:
-                        buyer.effective_min_rooms = ""
-
-                    buyers_list.append(buyer)
-        except requests.exceptions.RequestException as e:
-            error = f"Erreur lors de la communication avec l'API : {e}"
+        include_terminated = "include_terminated" in request.form
+        if token:
+            buyers_list, error = fetch_buyers_for_token(token, include_terminated)
+    else:
+        query_token = request.args.get("token", "").strip()
+        if query_token:
+            token = query_token
+            include_terminated = request.args.get("include_terminated", "").lower() in ("1", "true", "on")
+            buyers_list, error = fetch_buyers_for_token(token, include_terminated)
 
     return render_template(
-        "index.html", 
-        buyers_list=buyers_list, 
-        error=error, 
-        token=token, 
-        include_terminated=include_terminated, 
+        "index.html",
+        buyers_list=buyers_list,
+        error=error,
+        token=token,
+        include_terminated=include_terminated,
         debug_active=debug_mode
     )
+
 
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=8000, debug=True)

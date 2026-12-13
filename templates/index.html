@@ -66,10 +66,17 @@
         </div>
     </form>
 
-    <div id="loading">
-        <div class="spinner"></div>
-        <p><strong>Soyez patient, 1 minute minimum si plus de 80 clients...</strong></p>
-    </div>
+    {% if token and not buyers_list and not error %}
+        <div id="loading" style="display: block;">
+            <div class="spinner"></div>
+            <p><strong>Soyez patient, 1 minute minimum si plus de 80 clients...</strong></p>
+        </div>
+    {% else %}
+        <div id="loading">
+            <div class="spinner"></div>
+            <p><strong>Soyez patient, 1 minute minimum si plus de 80 clients...</strong></p>
+        </div>
+    {% endif %}
 
     {% if error %}
         <div class="error"><strong>Erreur :</strong> {{ error }}</div>
